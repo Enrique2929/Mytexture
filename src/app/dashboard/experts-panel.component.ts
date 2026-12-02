@@ -479,9 +479,9 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       const fee = Number(this.profile.consultation_fee);
       if (!Number.isFinite(fee) || fee <= 0) throw new Error('Configura un precio mayor que cero para que el paciente pueda solicitar y pagar una cita.');
       if (this.profile.payment_method === 'tarjeta' && (this.profile.payment_currency !== 'USD' || fee < 0.5)) throw new Error('Para aceptar pagos con tarjeta, selecciona USD y configura un precio mínimo de 0.50 USD.');
-      const values = { display_name: this.name, specialty: this.profile.specialty, bio: this.profile.bio, consultation_fee: this.profile.consultation_fee, payment_currency: this.profile.payment_currency, payment_method: this.profile.payment_method || null, payment_instructions: this.profile.payment_instructions.trim(), location_label: this.profile.location_label.trim(), location_address: this.profile.location_address.trim(), is_available: true };
-      if (this.ownDoctor) await this.data.update('doctor_profiles', this.userId, values);
-      else await this.data.create('doctor_profiles', { id: this.userId, ...values });
+      const values = { display_name: this.name, specialty: this.profile.specialty, bio: this.profile.bio, consultation_fee: this.profile.consultation_fee, payment_currency: this.profile.payment_currency, payment_method: this.profile.payment_method || null, payment_instructions: this.profile.payment_instructions.trim(), location_label: this.profile.location_label.trim(), location_address: this.profile.location_address.trim() };
+      if (!this.ownDoctor) throw new Error('No encontramos la ficha profesional de esta cuenta. Vuelve a cargar la página o contacta con soporte.');
+      await this.data.update('doctor_profiles', this.userId, values);
       this.notice = 'Tu perfil ya está disponible en el directorio.'; await this.refresh();
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo guardar el perfil profesional.'; }
     finally { this.saving = false; }

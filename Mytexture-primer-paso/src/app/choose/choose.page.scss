@@ -1,0 +1,44 @@
+:host { display:block; height:100%; }
+.auth-content { --background:#e8e2d8; }
+.scene { min-height:100%; display:grid; place-items:center; padding:42px 22px; position:relative; isolation:isolate; background:center 56% / cover no-repeat url('/assets/cuidado-de-la-piel.jpg'); }
+.wash { position:absolute; inset:0; z-index:-1; background:rgba(255,255,255,.08); }
+.panel { width:min(100%, 850px); padding:32px clamp(18px,5vw,54px); border:0; border-radius:0; background:transparent; text-align:center; }
+h1 { margin:0; color:#171512; font-family:Georgia,'Times New Roman',serif; font-size:clamp(34px,5vw,45px); font-weight:500; line-height:1.12; text-shadow:0 1px 2px rgba(255,255,255,.28); }
+.intro { margin:8px 0 26px; color:#2f2923; font-family:Georgia,'Times New Roman',serif; font-size:16px; text-shadow:0 1px 2px rgba(255,255,255,.3); }
+.choices { display:grid; gap:17px; margin:22px auto 25px; }
+.choice { color:#171411; cursor:pointer; transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
+.choice:hover { transform:translateY(-2px); }
+.choice:focus-visible,.back-link:focus-visible { outline:3px solid #049ff0; outline-offset:4px; }
+.role-choices { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:740px; }
+.role-choice { display:flex; align-items:center; width:100%; min-height:190px; padding:22px; border:2px solid rgba(255,255,255,.54); border-radius:25px; background:rgba(255,255,255,.58); box-shadow:0 6px 20px rgba(51,42,31,.08); text-align:left; }
+.role-choice.selected { border-color:#119fe6; background:rgba(255,255,255,.78); box-shadow:0 0 0 4px rgba(11,158,235,.22),0 8px 24px rgba(0,117,186,.12); }
+.role-portraits { flex:0 0 auto; display:flex; align-items:center; margin-right:16px; }
+.role-portraits img { width:82px; height:82px; border-radius:15px; object-fit:cover; }
+.role-portraits img + img { width:54px; height:82px; margin-left:4px; }
+.choice-copy { display:grid; flex:1; gap:13px; }
+.choice-copy strong { align-self:end; font-family:Georgia,'Times New Roman',serif; font-size:22px; font-weight:500; }
+.choice-copy small { color:#181512; font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.35; }
+.doctor-role { flex-direction:column; align-items:flex-start; justify-content:center; gap:10px; }
+.doctor-avatar { width:100px; height:100px; border-radius:4px; object-fit:cover; }
+.doctor-role .choice-copy strong { font-size:22px; }
+.doctor-role .choice-copy { width:100%; }
+.doctor-role .choice-copy small { max-width:100%; color:#173b48; font-size:13px; line-height:1.45; }
+.back-link { display:flex; align-items:center; gap:8px; margin:0 0 15px; padding:8px 15px 8px 11px; border:1px solid rgba(255,255,255,.88); border-radius:999px; background:rgba(255,255,255,.78); box-shadow:0 5px 16px rgba(33,76,82,.14),inset 0 1px 0 #fff; color:#277c99; font-size:14px; font-weight:650; backdrop-filter:blur(8px); cursor:pointer; transition:transform .18s ease,box-shadow .18s ease; }
+.back-link:hover { transform:translateX(-2px); box-shadow:0 7px 19px rgba(33,76,82,.2),inset 0 1px 0 #fff; }
+.gender-screen { width:min(100%,700px); }
+.gender-screen .back-link { margin-left:0; }
+.gender-screen .intro { margin-bottom:18px; }
+.gender-choices { grid-template-columns:1fr 1fr; max-width:480px; gap:35px; margin:13px auto 25px; }
+.gender-choice { display:grid; justify-items:center; align-content:center; gap:9px; min-height:185px; padding:9px; border:0; border-radius:22px; background:transparent; }
+.gender-symbol { display:grid; place-items:center; width:124px; height:124px; border:4px solid transparent; border-radius:50%; background:rgba(255,255,255,.93); font-family:Arial,sans-serif; font-size:78px; line-height:1; transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease; }
+.gender-choice:hover .gender-symbol { transform:scale(1.04); }
+.gender-choice strong { color:#171411; font-family:Georgia,'Times New Roman',serif; font-size:22px; font-weight:500; }
+.gender-choice.male .gender-symbol { color:#05a4e5; }
+.gender-choice.female .gender-symbol { color:#f26088; }
+.gender-choice.male.selected .gender-symbol { border-color:#08a7ef; box-shadow:0 0 0 7px rgba(0,165,239,.25),0 7px 22px rgba(0,129,204,.16); }
+.gender-choice.female.selected .gender-symbol { border-color:#f26088; box-shadow:0 0 0 7px rgba(242,96,136,.23),0 7px 22px rgba(216,69,112,.15); }
+.primary-button { display:block; width:min(100%, 580px); margin:0 auto; --background:#159ff0; --background-hover:#078edf; --background-activated:#057fc9; --color:#fff; --border-radius:999px; --box-shadow:0 5px 14px rgba(0,96,154,.24); height:58px; font-weight:600; font-size:17px; }
+.primary-button[disabled] { opacity:.72; }
+@media(max-width:680px) { .scene { padding:24px 15px; background-position:54% center; } .panel { padding:20px 5px; } .role-choices { grid-template-columns:1fr; max-width:480px; gap:12px; } .role-choice { min-height:145px; padding:15px; border-radius:19px; } .role-portraits img { width:70px; height:70px; } .role-portraits img + img { width:46px; height:70px; } .doctor-avatar { width:75px; height:75px; } .choice-copy small { font-size:14px; } .choice-copy strong { font-size:20px; } .doctor-role { flex-direction:row; align-items:center; justify-content:flex-start; } .doctor-role .choice-copy { flex:initial; } .gender-choices { gap:9px; } .gender-choice { min-height:155px; } .gender-symbol { width:100px; height:100px; font-size:65px; } .gender-choice strong { font-size:20px; } .primary-button { height:52px; } }
+@media(max-width:380px) { .role-portraits img { width:56px; height:62px; } .role-portraits img + img { width:38px; height:62px; } .role-portraits { margin-right:11px; } .choice-copy small { font-size:13px; } .gender-symbol { width:86px; height:86px; font-size:56px; } }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; } }

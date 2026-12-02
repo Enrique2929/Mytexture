@@ -1,0 +1,20 @@
+[functions.mytexture-assistant]
+verify_jwt = false
+
+[functions.create-stripe-checkout]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.verify-stripe-payment]
+verify_jwt = false
+
+[functions.refund-appointment]
+verify_jwt = false
+
+[functions.rapid-responder]
+verify_jwt = true
+
+[functions.register-regular-user]
+verify_jwt = false

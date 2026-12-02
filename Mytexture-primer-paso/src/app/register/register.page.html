@@ -1,0 +1,48 @@
+<ion-content [fullscreen]="true" class="auth-content">
+  <main class="scene register-scene" [class.male-theme]="selection?.gender === 'hombre'" [class.female-theme]="selection?.gender === 'mujer'">
+    <div class="wash"></div>
+    <a class="back-round" routerLink="/choose" aria-label="Volver a elegir perfil">←</a>
+    <section class="panel register-panel">
+      <a class="auth-brand" routerLink="/home" aria-label="Ir al inicio de MyTexture"><img src="/assets/mytexture-home-wordmark.png" alt="MyTexture" /></a>
+      <img class="profile-avatar" [src]="avatarSrc" alt="Avatar de perfil" />
+      @if (selection) { <p class="avatar-caption">{{ selection.role === 'dermatologo' ? 'Dermatólogo' : selection.gender === 'hombre' ? 'Usuario Hombre' : 'Usuario Mujer' }}</p> }
+      <h1>Bienvenido a MyTexture</h1>
+      <p class="intro">Tu asistente personal para el cuidado de la piel.</p>
+      <nav class="auth-tabs" aria-label="Acceso a la cuenta">
+        <a class="tab" routerLink="/login">Iniciar sesión</a>
+        <a class="tab active" routerLink="/register" aria-current="page">Crear cuenta</a>
+      </nav>
+      @if (!awaitingEmailCode) { <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label class="field-label" for="register-name">Nombre completo</label>
+        <input id="register-name" class="field" type="text" autocomplete="name" placeholder="Nombre completo" formControlName="name" [class.invalid]="form.controls.name.touched && form.controls.name.invalid" />
+        @if (form.controls.name.touched && form.controls.name.invalid) { <small class="field-error">Escribe un nombre de 2 a 80 caracteres.</small> }
+        <label class="field-label" for="register-age">Edad</label>
+        <input id="register-age" class="field" type="number" inputmode="numeric" min="13" max="120" placeholder="Edad" formControlName="age" [class.invalid]="form.controls.age.touched && form.controls.age.invalid" />
+        @if (form.controls.age.touched && form.controls.age.invalid) { <small class="field-error">Ingresa una edad entre 13 y 120 años.</small> }
+        <label class="field-label" for="register-email">Correo electrónico</label>
+        <input id="register-email" class="field" type="email" inputmode="email" autocomplete="email" placeholder="Correo electrónico" formControlName="email" [class.invalid]="form.controls.email.touched && form.controls.email.invalid" />
+        @if (form.controls.email.touched && form.controls.email.invalid) { <small class="field-error">Ingresa un correo electrónico válido.</small> }
+        <label class="field-label" for="register-password">Contraseña</label>
+        <div class="password-wrap">
+          <input id="register-password" class="field" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Mínimo 8 caracteres" formControlName="password" [class.invalid]="form.controls.password.touched && form.controls.password.invalid" />
+          <button class="visibility-button" type="button" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="showPassword = !showPassword">◉</button>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.invalid) { <small class="field-error">La contraseña debe tener al menos 8 caracteres.</small> }
+        @if (errorMessage) { <div class="notice error-notice" role="alert">{{ errorMessage }}</div> }
+        @if (successMessage) { <div class="notice success-notice" role="status">{{ successMessage }}</div> }
+        <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy">{{ busy ? 'Creando cuenta…' : 'Crear cuenta' }}</ion-button>
+      </form> } @else { <form [formGroup]="verificationForm" (ngSubmit)="verifyEmailCode()" novalidate>
+        <p class="intro">Escribe el código que enviamos a <strong>{{ pendingEmail }}</strong> para confirmar el correo y activar tu cuenta.</p>
+        <label class="field-label" for="signup-code">Código de Gmail</label>
+        <input id="signup-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Código de confirmación" formControlName="code" [class.invalid]="verificationForm.controls.code.touched && verificationForm.controls.code.invalid" />
+        @if (verificationForm.controls.code.touched && verificationForm.controls.code.invalid) { <small class="field-error">Escribe el código numérico que recibiste.</small> }
+        @if (errorMessage) { <div class="notice error-notice" role="alert">{{ errorMessage }}</div> }
+        @if (successMessage) { <div class="notice success-notice" role="status">{{ successMessage }}</div> }
+        <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy">{{ busy ? 'Verificando…' : 'Confirmar correo' }}</ion-button>
+        <button class="resend-code-button" type="button" [disabled]="resendingCode || busy" (click)="resendEmailCode()">{{ resendingCode ? 'Enviando…' : 'Reenviar código' }}</button>
+      </form> }
+      <p class="switch-copy">¿Ya tienes una cuenta? <a routerLink="/login">Iniciar sesión</a></p>
+    </section>
+    <p class="photo-credit">Tu cuidado diario, con intención.</p>
+  </main>
+</ion-content>

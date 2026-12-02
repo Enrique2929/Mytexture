@@ -500,6 +500,7 @@ export class DashboardPage implements OnInit, OnDestroy {
       else window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
+  openAdminReviews(): void { void this.router.navigate(['/revision-sanciones']); }
   scrollToProgressForm(): void { document.getElementById('progress-record-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   openDoctorSettings(): void {
     this.profileOpen = false;
@@ -1138,9 +1139,9 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.savingDoctor = true;
     await this.mutate(async () => {
       const existing = this.doctors.find((doctor) => doctor.id === this.userId);
-      const values = { display_name: this.displayName, specialty: this.doctorDraft.specialty, bio: this.doctorDraft.bio, consultation_fee: this.doctorDraft.consultation_fee, is_available: true };
-      if (existing) await this.data.update('doctor_profiles', this.userId, values);
-      else await this.data.create('doctor_profiles', { id: this.userId, ...values });
+      const values = { display_name: this.displayName, specialty: this.doctorDraft.specialty, bio: this.doctorDraft.bio, consultation_fee: this.doctorDraft.consultation_fee };
+      if (!existing) throw new Error('No encontramos la ficha profesional de esta cuenta. Vuelve a cargar la página o contacta con soporte.');
+      await this.data.update('doctor_profiles', this.userId, values);
       await this.loadAll();
       this.notice = 'Tu perfil profesional está visible en el directorio.';
     });

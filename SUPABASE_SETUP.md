@@ -74,6 +74,16 @@ Sigue supabase/STRIPE_TEST_SETUP.md para crear Checkout y el webhook de Stripe e
 4. `refund-appointment` valida el pago y procesa un reembolso completo de una cita de tarjeta pagada. Solo acepta claves `sk_test_`; no puede hacer cargos ni reembolsos reales. Para ejecutar una prueba se necesita una cuenta autorizada, una cita pagada con la tarjeta de prueba y el JWT de esa cuenta. No compartas claves ni JWT por chat.
 5. Lee `docs/DATA_RETENTION.md`; habilita `pg_cron` en Supabase y programa el borrado diario allí. Los encabezados de seguridad de `public/_headers` se copian al directorio de publicación; el servidor de alojamiento debe aplicar ese archivo.
 6. Revisa `docs/COMPATIBILITY.md` para los navegadores objetivo, las plataformas configuradas y los límites de rendimiento. La prueba E2E está preparada para 4 motores/perfiles, pero debe ejecutarse en un entorno que tenga instalados esos navegadores.
+7. Para instalar el panel administrativo, ejecuta `supabase/admin-requirements-r43-r62.sql` después de las migraciones de citas, pagos, denuncias y catálogo. En **Authentication → Users**, copia el UUID de la cuenta que administrará la plataforma. Después, en SQL Editor, agrega esa cuenta:
+
+   ```sql
+   insert into private.admin_members (user_id)
+   values ('UUID-DE-LA-CUENTA-ADMIN'::uuid)
+   on conflict (user_id) do nothing;
+   ```
+
+   Inicia sesión con esa cuenta y abre `/admin`. La lista de mensajes de IA queda restringida a administradores y cada consulta aparece en Auditoría. Las personas pueden ver avisos y pedir revisión en `/revision-sanciones`.
+8. Para programar la eliminación por conservación, habilita `pg_cron` y configura la tarea diaria descrita en `docs/DATA_RETENTION.md`. Las copias y su restauración se configuran desde **Project Settings → Database → Backups** en Supabase; la migración de la app no puede gestionarlas.
 
 ## Actualizaciones en tiempo real
 
