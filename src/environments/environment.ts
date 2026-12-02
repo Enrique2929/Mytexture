@@ -4,6 +4,9 @@
 
 export const environment = {
   production: false,
+  // These are public Supabase project settings (never put a service_role key here).
+  supabaseUrl: 'https://lzdhwctjmfgogjkrduwg.supabase.co',
+  supabaseAnonKey: 'sb_publishable_gbQgkY8nLstZYjyLZaR_zg_tuar-uaJ',
 };
 
 /*

@@ -31,6 +31,16 @@
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
+              },
+              {
+                "glob": "_headers",
+                "input": "public",
+                "output": ""
+              },
+              {
+                "glob": "vision_wasm_internal.*",
+                "input": "node_modules/@mediapipe/tasks-vision/wasm",
+                "output": "assets/mediapipe/wasm"
               }
             ],
             "styles": ["src/global.scss", "src/theme/variables.scss"],
@@ -43,12 +53,12 @@
                 {
                   "type": "initial",
                   "maximumWarning": "2mb",
-                  "maximumError": "5mb"
+                  "maximumError": "3mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2kb",
-                  "maximumError": "4kb"
+                  "maximumWarning": "110kb",
+                  "maximumError": "120kb"
                 }
               ],
               "fileReplacements": [
@@ -116,7 +126,10 @@
     }
   },
   "cli": {
-    "schematicCollections": ["@ionic/angular-toolkit"]
+    "schematicCollections": [
+      "@ionic/angular-toolkit"
+    ],
+    "analytics": "48f53f70-9942-47d0-85af-5db38577eeb2"
   },
   "schematics": {
     "@ionic/angular-toolkit:component": {

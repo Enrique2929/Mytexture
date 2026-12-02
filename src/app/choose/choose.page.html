@@ -1,0 +1,38 @@
+<ion-content [fullscreen]="true" class="auth-content">
+  <main class="scene">
+    <div class="wash"></div>
+    <section class="panel" [class.gender-screen]="step === 'gender'" aria-live="polite">
+      <a class="auth-brand" routerLink="/home" aria-label="Ir al inicio de MyTexture"><img src="/assets/mytexture-home-wordmark.png" alt="MyTexture" /></a>
+      @if (step === 'role') {
+        <h1>¿Quién eres?</h1>
+        <p class="intro">Elige el perfil que mejor te representa.</p>
+        <div class="choices role-choices">
+          <button type="button" class="choice role-choice user-role" [class.selected]="role === 'usuario'" [attr.aria-pressed]="role === 'usuario'" (click)="chooseRole('usuario')">
+            <span class="role-portraits"><img src="/assets/avatar-hombre.jpg" alt="" /><img src="/assets/avatar-mujer.jpg" alt="" /></span>
+            <span class="choice-copy"><small>Recibe orientación para conocer y cuidar mejor tu piel.</small><strong>Usuario</strong></span>
+          </button>
+          <button type="button" class="choice role-choice doctor-role" [class.selected]="role === 'dermatologo'" [attr.aria-pressed]="role === 'dermatologo'" (click)="chooseRole('dermatologo')">
+            <img class="doctor-avatar" src="/assets/doctor-card.jpg" alt="" />
+            <span class="choice-copy"><strong>Dermatólogo</strong><small>Presenta tu perfil, publica tus horarios y gestiona las citas de tus pacientes.</small></span>
+          </button>
+        </div>
+      } @else {
+        <button type="button" class="back-link" (click)="back()"><span aria-hidden="true">←</span> Volver</button>
+        <h1>Elige tu género</h1>
+        <p class="intro">Personalizamos tu experiencia para ti.</p>
+        <div class="choices gender-choices">
+          <button type="button" class="choice gender-choice male" [class.selected]="gender === 'hombre'" [attr.aria-pressed]="gender === 'hombre'" (click)="chooseGender('hombre')">
+            <span class="gender-symbol" aria-hidden="true">♂</span><strong>Hombre</strong>
+          </button>
+          <button type="button" class="choice gender-choice female" [class.selected]="gender === 'mujer'" [attr.aria-pressed]="gender === 'mujer'" (click)="chooseGender('mujer')">
+            <span class="gender-symbol" aria-hidden="true">♀</span><strong>Mujer</strong>
+          </button>
+        </div>
+      }
+      <ion-button class="primary-button" expand="block" shape="round" [disabled]="step === 'role' ? !role : !gender" (click)="continue()">
+        Continuar <span aria-hidden="true">→</span>
+      </ion-button>
+    </section>
+    <p class="photo-credit">Tu cuidado diario, con intención.</p>
+  </main>
+</ion-content>
