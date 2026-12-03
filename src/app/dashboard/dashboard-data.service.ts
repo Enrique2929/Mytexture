@@ -31,7 +31,7 @@ export class DashboardDataService {
     const tables = [
       'profiles', 'routines', 'routine_events', 'products', 'progress_entries', 'consultations', 'ai_requests',
       'doctor_profiles', 'doctor_availability', 'appointments', 'doctor_reviews', 'consultation_messages',
-      'consultation_reports', 'appointment_consultation_notes', 'appointment_notifications', 'product_catalog', 'skin_scans',
+      'consultation_reports', 'appointment_consultation_notes', 'appointment_notifications', 'admin_notifications', 'product_catalog', 'skin_scans',
     ];
     const channels: RealtimeChannel[] = [];
     const channelStates = new Map<string, boolean>();

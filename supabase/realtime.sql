@@ -22,7 +22,7 @@ declare
     'profiles', 'routines', 'routine_events', 'products', 'progress_entries', 'consultations',
     'ai_requests', 'doctor_profiles', 'doctor_availability', 'appointments', 'doctor_reviews',
     'consultation_messages', 'consultation_reports', 'appointment_consultation_notes',
-    'appointment_notifications', 'product_catalog', 'skin_scans'
+    'appointment_notifications', 'admin_notifications', 'product_catalog', 'skin_scans'
   ];
   relation_oid regclass;
 begin
@@ -139,7 +139,7 @@ declare
     'profiles', 'routines', 'routine_events', 'products', 'progress_entries', 'consultations',
     'ai_requests', 'doctor_profiles', 'doctor_availability', 'appointments', 'doctor_reviews',
     'consultation_messages', 'consultation_reports', 'appointment_consultation_notes',
-    'appointment_notifications', 'product_catalog', 'skin_scans'
+    'appointment_notifications', 'admin_notifications', 'product_catalog', 'skin_scans'
   ];
 begin
   foreach table_name in array delete_tables loop

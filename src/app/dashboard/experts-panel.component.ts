@@ -6,10 +6,13 @@ import { DashboardDataService, DashboardRow } from './dashboard-data.service';
 
 interface Doctor { id: string; display_name: string; specialty: string; bio: string; consultation_fee: number | null; payment_currency?: string; payment_method?: string | null; payment_instructions?: string; is_available: boolean; location_label: string; location_address: string; avatar_path?: string | null; avatarUrl?: string }
 interface OfficeHour extends DashboardRow { user_id: string; weekday: number; start_time: string; end_time: string; slot_minutes: number; active: boolean }
-interface Appointment extends DashboardRow { dermatologist_id: string; user_id: string; appointment_date: string; appointment_time: string; reason: string; requested_duration_minutes?: number; status: string; payment_status: string; payment_reference?: string | null; consultation_fee: number | null; payment_currency?: string; payment_method?: string | null; payment_instructions?: string; rejection_note?: string | null; hidden_by_patient?: boolean; hidden_by_doctor?: boolean }
+interface Appointment extends DashboardRow { dermatologist_id: string; user_id: string; appointment_date: string; appointment_time: string; reason: string; requested_duration_minutes?: number; status: string; payment_status: string; payment_reference?: string | null; paid_at?: string | null; consultation_fee: number | null; payment_currency?: string; payment_method?: string | null; payment_instructions?: string; rejection_note?: string | null; hidden_by_patient?: boolean; hidden_by_doctor?: boolean }
 interface AppointmentNote extends DashboardRow { appointment_id: string; dermatologist_id: string; user_id: string; observations: string; recommendations: string; updated_at: string }
 interface AppointmentNotice extends DashboardRow { appointment_id: string; event_type: string; rejection_note?: string | null; read_at: string | null }
 interface Consultation extends DashboardRow { user_id: string; dermatologist_id: string; specialist: string; topic: string; message: string; status: string; scheduled_at: string | null }
+interface DoctorPatientProfile { patient_id: string; full_name: string; avatar_path: string | null; avatarUrl?: string }
+interface CatalogProduct extends DashboardRow { name: string; brand: string; category: string; characteristics: string[]; description: string; usage_instructions: string; warnings: string; image_url: string | null; active: boolean }
+interface RecommendedProduct { id: string; name: string; brand: string; category: string; description: string; usage_instructions: string; warnings: string; image_url: string | null }
 interface ConsultationMessage extends DashboardRow { consultation_id: string; sender_id: string; body: string; created_at: string; read_at?: string | null }
 interface ConsultationPresence { peer_id: string; last_seen_at: string | null }
 interface ChatPeerProfile extends ConsultationPresence { consultation_id?: string; full_name: string; avatar_path: string | null; avatarUrl?: string }
@@ -25,7 +28,7 @@ interface DoctorRating { dermatologist_id: string; average_rating: number; revie
   imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule],
 })
 export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
-  @Input() section: 'directory' | 'patient-appointments' | 'patient-requests' | 'patient-chat' | 'home' | 'appointments' | 'payments' | 'requests' | 'chat' | 'reports' | 'settings' = 'directory';
+  @Input() section: 'directory' | 'patient-appointments' | 'patient-requests' | 'patient-chat' | 'home' | 'appointments' | 'payments' | 'requests' | 'chat' | 'products' | 'reports' | 'settings' = 'directory';
   private readonly auth = inject(AuthService);
   private readonly data = inject(DashboardDataService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -43,6 +46,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   noteDrafts: Record<string, { observations: string; recommendations: string }> = {};
   noteSavingId: string | null = null;
   consultations: Consultation[] = [];
+  catalogProducts: CatalogProduct[] = [];
   reports: ConsultationReport[] = [];
   reportResponses: Record<string, string> = {};
   respondingReportId: string | null = null;
@@ -52,12 +56,14 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   conversationMessages: ConsultationMessage[] = [];
   peerProfile: ChatPeerProfile | null = null;
   peerProfiles: Record<string, ChatPeerProfile> = {};
+  patientProfiles: Record<string, DoctorPatientProfile> = {};
   chatEmojiOpen = false;
   chatSearch = '';
   requestDoctor: Doctor | null = null;
   selectedConversation: Consultation | null = null;
   requestDraft = { topic: '', message: '' };
   messageDraft = '';
+  catalogSearch = '';
   reportingThread: Consultation | null = null;
   deletingConversation: Consultation | null = null;
   deletingConversationBusy = false;
@@ -203,9 +209,20 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     return `Última vez: ${new Date(seen).toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
   }
   patientReference(id: string): string { return id ? `Paciente · ${id.slice(-6).toUpperCase()}` : 'Paciente'; }
+  patientName(id: string): string { return this.patientProfiles[id]?.full_name || this.patientReference(id); }
+  patientAvatar(id: string): string | undefined { return this.patientProfiles[id]?.avatarUrl || this.peerProfilesForPatient(id)?.avatarUrl; }
+  patientInitial(id: string): string { return this.patientName(id).trim().charAt(0).toUpperCase() || 'P'; }
+  private peerProfilesForPatient(id: string): ChatPeerProfile | undefined { return Object.values(this.peerProfiles).find((profile) => profile.peer_id === id); }
+  patientForReport(report: ConsultationReport): string {
+    return this.consultations.find((thread) => thread.id === report.consultation_id)?.user_id ?? '';
+  }
   consultationTopic(id: string): string { return this.consultations.find((item) => item.id === id)?.topic ?? 'Consulta reportada'; }
   unreadFor(thread: Consultation): number { return this.conversationMessages.filter((message) => message.consultation_id === thread.id && message.sender_id !== this.userId && !message.read_at).length; }
-  latestChatMessage(thread: Consultation): string { return [...this.conversationMessages].reverse().find((message) => message.consultation_id === thread.id)?.body ?? thread.message; }
+  latestChatMessage(thread: Consultation): string {
+    const latest = [...this.conversationMessages].reverse().find((message) => message.consultation_id === thread.id);
+    const product = latest ? this.recommendedProduct(latest) : null;
+    return product ? `Producto recomendado: ${product.name}` : latest ? this.messageText(latest) : thread.message;
+  }
   get visibleConsultations(): Consultation[] { return this.consultations.filter((item) => this.isDoctor ? item.dermatologist_id === this.userId : item.user_id === this.userId).sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')); }
   get pendingConsultations(): Consultation[] { return this.visibleConsultations.filter((item) => item.status === 'solicitada'); }
   get acceptedConsultations(): Consultation[] { return this.visibleConsultations.filter((item) => this.canChat(item)); }
@@ -213,7 +230,12 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     const query = this.chatSearch.trim().toLocaleLowerCase('es');
     return this.acceptedConsultations.filter((thread) => !query || `${this.contactName(thread)} ${thread.topic}`.toLocaleLowerCase('es').includes(query));
   }
+  get patientReports(): ConsultationReport[] { return this.reports.filter((report) => report.reporter_id !== this.userId); }
   get consultationRequests(): Consultation[] { return this.visibleConsultations; }
+  get filteredCatalogProducts(): CatalogProduct[] {
+    const term = this.catalogSearch.trim().toLocaleLowerCase('es');
+    return this.catalogProducts.filter((item) => item.active && (!term || `${item.name} ${item.brand} ${item.category} ${item.characteristics.join(' ')}`.toLocaleLowerCase('es').includes(term)));
+  }
   canChat(thread: Consultation): boolean { return ['aceptada', 'agendada', 'respondida'].includes(thread.status); }
   consultationStatusLabel(status: string): string { return status === 'solicitada' ? 'Pendiente' : this.canChat({ status } as Consultation) ? 'Aceptada' : 'Rechazada'; }
   doctorName(id: string): string { return this.doctors.find((doctor) => doctor.id === id)?.display_name ?? 'Dermatólogo'; }
@@ -238,6 +260,8 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   ratingStars(id: string): string { const full = Math.round(this.ratingForDoctor(id)?.average_rating ?? 0); return '★'.repeat(full) + '☆'.repeat(5 - full); }
   hasReviewed(appointmentId: string): boolean { return this.reviews.some((item) => item.appointment_id === appointmentId); }
   reportForConversation(conversationId: string): ConsultationReport | undefined { return this.reports.find((report) => report.consultation_id === conversationId); }
+  get reportButtonLabel(): string { return this.isDoctor ? 'Denunciar usuario' : 'Denunciar profesional'; }
+  get reportDialogTitle(): string { return this.isDoctor ? 'Reportar usuario' : 'Reportar dermatólogo'; }
 
   async ngOnInit(): Promise<void> {
     if (this.userId) {
@@ -283,13 +307,15 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   onWindowFocus(): void { this.scheduleRealtimeRefresh(); }
   private async refreshConsultations(): Promise<void> {
     try {
-      const [consultations, messages, reports, notes] = await Promise.all([
+      const [consultations, catalogProducts, messages, reports, notes] = await Promise.all([
         this.data.list<Consultation>('consultations', 'created_at.desc'),
+        this.data.list<CatalogProduct>('product_catalog', 'name.asc').catch(() => []),
         this.data.list<ConsultationMessage>('consultation_messages', 'created_at.asc').catch(() => []),
         this.data.list<ConsultationReport>('consultation_reports', 'created_at.desc').catch(() => []),
         this.data.list<AppointmentNote>('appointment_consultation_notes', 'updated_at.desc').catch(() => []),
       ]);
       this.consultations = consultations;
+      this.catalogProducts = catalogProducts;
       this.conversationMessages = messages;
       this.reports = await Promise.all(reports.map(async (report) => ({ ...report, evidenceUrl: report.evidence_path ? await this.data.signedPhoto(report.evidence_path).catch(() => undefined) : undefined })));
       this.appointmentNotes = notes;
@@ -297,6 +323,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       for (const appointment of this.appointments) this.noteDrafts[appointment.id] ??= { observations: '', recommendations: '' };
       const contacts = await this.data.rpc<ChatPeerProfile[]>('get_my_consultation_peers', {}).catch(() => []);
       this.peerProfiles = Object.fromEntries(await Promise.all((Array.isArray(contacts) ? contacts : []).filter((profile) => profile.consultation_id).map(async (profile) => [profile.consultation_id!, { ...profile, avatarUrl: profile.avatar_path ? await this.data.signedPhoto(profile.avatar_path).catch(() => undefined) : undefined }] as const)));
+      await this.loadDoctorPatientProfiles(this.appointments, consultations);
       if (this.selectedConversation) {
         const latest = this.consultations.find((item) => item.id === this.selectedConversation?.id);
         if (latest) this.selectedConversation = latest;
@@ -314,6 +341,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
         this.data.list<OfficeHour>('doctor_availability', 'weekday.asc').catch(() => []),
         this.data.list<Appointment>('appointments', 'appointment_date.asc').catch(() => []),
         this.data.list<Consultation>('consultations', 'created_at.desc').catch(() => []),
+        this.data.list<CatalogProduct>('product_catalog', 'name.asc').catch(() => []),
         this.data.list<ConsultationReport>('consultation_reports', 'created_at.desc').catch(() => []),
         this.isDoctor ? Promise.resolve([] as DoctorReview[]) : this.data.list<DoctorReview>('doctor_reviews', 'created_at.desc').catch(() => []),
         this.data.rpc<DoctorRating[]>('get_doctor_ratings', {}).catch(() => []),
@@ -331,12 +359,14 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
         if (!silent) { this.doctors = []; this.hours = []; this.appointments = []; }
         return;
       }
-      const [doctors, hours, appointments, consultations, reports, reviews, ratings, notes, notices] = result;
+      const [doctors, hours, appointments, consultations, catalogProducts, reports, reviews, ratings, notes, notices] = result;
       this.doctors = await Promise.all(doctors.map(async (doctor) => ({
         ...doctor,
         avatarUrl: doctor.avatar_path ? await this.data.signedPhoto(doctor.avatar_path).catch(() => undefined) : undefined,
       })));
-      this.hours = hours; this.consultations = consultations; this.reports = await Promise.all(reports.map(async (report) => ({ ...report, evidenceUrl: report.evidence_path ? await this.data.signedPhoto(report.evidence_path).catch(() => undefined) : undefined }))); this.reviews = reviews; this.doctorRatings = ratings;
+      this.hours = hours; this.consultations = consultations; this.catalogProducts = catalogProducts; this.reports = await Promise.all(reports.map(async (report) => ({ ...report, evidenceUrl: report.evidence_path ? await this.data.signedPhoto(report.evidence_path).catch(() => undefined) : undefined }))); this.reviews = reviews; this.doctorRatings = ratings;
+      this.appointments = appointments;
+      await this.loadDoctorPatientProfiles(appointments, consultations);
       this.appointmentNotes = notes;
       this.noteDrafts = Object.fromEntries(notes.map((note) => [note.appointment_id, { observations: note.observations, recommendations: note.recommendations }]));
       for (const appointment of appointments) this.noteDrafts[appointment.id] ??= { observations: '', recommendations: '' };
@@ -346,6 +376,16 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       if (this.ownDoctor && !silent) this.profile = { specialty: this.ownDoctor.specialty, bio: this.ownDoctor.bio, consultation_fee: this.ownDoctor.consultation_fee, payment_currency: this.ownDoctor.payment_currency || 'DOP', payment_method: this.ownDoctor.payment_method || '', payment_instructions: this.ownDoctor.payment_instructions || '', location_label: this.ownDoctor.location_label ?? '', location_address: this.ownDoctor.location_address ?? '' };
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo cargar el directorio.'; }
     finally { if (!silent) this.loading = false; this.cdr.markForCheck(); }
+  }
+
+  private async loadDoctorPatientProfiles(appointments: Appointment[], consultations: Consultation[]): Promise<void> {
+    if (!this.isDoctor) { this.patientProfiles = {}; return; }
+    const patientIds = [...new Set([...appointments.map((item) => item.user_id), ...consultations.map((item) => item.user_id)].filter(Boolean))];
+    if (!patientIds.length) { this.patientProfiles = {}; return; }
+    try {
+      const profiles = await this.data.rpc<DoctorPatientProfile[]>('get_my_doctor_patient_profiles', { p_patient_ids: patientIds });
+      this.patientProfiles = Object.fromEntries(await Promise.all((Array.isArray(profiles) ? profiles : []).map(async (profile) => [profile.patient_id, { ...profile, avatarUrl: profile.avatar_path ? await this.data.signedPhoto(profile.avatar_path).catch(() => undefined) : undefined }] as const)));
+    } catch { this.patientProfiles = {}; }
   }
 
   private updateAppointmentNotifications(rows: Appointment[]): void {
@@ -572,6 +612,45 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo enviar el mensaje.'; }
     finally { this.sendingMessage = false; this.cdr.markForCheck(); }
   }
+  async sendCatalogProduct(product: CatalogProduct): Promise<void> {
+    const thread = this.selectedConversation;
+    if (!this.isDoctor || !thread || !this.canChat(thread) || this.sendingMessage) return;
+    this.sendingMessage = true; this.error = ''; this.notice = '';
+    const details: RecommendedProduct = { id: product.id, name: product.name, brand: product.brand, category: product.category, description: product.description, usage_instructions: product.usage_instructions, warnings: product.warnings, image_url: product.image_url };
+    try {
+      const body = `\u2063MYTEXTURE_PRODUCT:${JSON.stringify(details)}\u2063`;
+      const rows = await this.data.create<ConsultationMessage>('consultation_messages', { consultation_id: thread.id, sender_id: this.userId, body });
+      this.messages = [...this.messages, rows[0]]; this.conversationMessages = [...this.conversationMessages, rows[0]];
+      this.notice = `Recomendación enviada a ${this.chatPeerName}.`;
+      this.cdr.markForCheck();
+    } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo enviar el producto.'; }
+    finally { this.sendingMessage = false; this.cdr.markForCheck(); }
+  }
+  recommendedProduct(message: ConsultationMessage): RecommendedProduct | null {
+    const match = message.body.match(/\u2063MYTEXTURE_PRODUCT:([^\u2063]+)\u2063/);
+    if (!match) return null;
+    try {
+      const value = JSON.parse(match[1]) as RecommendedProduct;
+      return value.id && value.name ? value : null;
+    } catch { return null; }
+  }
+  messageText(message: ConsultationMessage): string {
+    return message.body.replace(/\u2063MYTEXTURE_PRODUCT:[^\u2063]+\u2063/g, '').trim();
+  }
+  async saveRecommendedProduct(product: RecommendedProduct): Promise<void> {
+    if (this.isDoctor || this.sendingMessage) return;
+    this.sendingMessage = true; this.error = ''; this.notice = '';
+    try {
+      const mine = await this.data.listBy<CatalogProduct>('products', 'user_id', this.userId).catch(() => []);
+      if (mine.some((item) => item.name.toLocaleLowerCase('es') === product.name.toLocaleLowerCase('es') && item.brand.toLocaleLowerCase('es') === product.brand.toLocaleLowerCase('es'))) {
+        this.notice = 'Ese producto ya está guardado en tu colección.';
+      } else {
+        await this.data.create('products', { user_id: this.userId, name: product.name, brand: product.brand, category: product.category, notes: product.description, usage_instructions: product.usage_instructions, warnings: product.warnings, photo_path: null, ai_recommended: false });
+        this.notice = 'Producto guardado en tu colección.';
+      }
+    } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo guardar el producto.'; }
+    finally { this.sendingMessage = false; this.cdr.markForCheck(); }
+  }
   addChatEmoji(emoji: string): void { this.messageDraft += emoji; this.chatEmojiOpen = false; }
   callInviteUrl(body: string): string | null { return body.match(/https:\/\/meet\.jit\.si\/[\w-]+(?:#[^\s]+)?/)?.[0] ?? null; }
   messageReceipt(message: ConsultationMessage): string { return message.read_at ? `Leído · ${this.messageTime(message.read_at)}` : 'Enviado'; }
@@ -616,11 +695,21 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       const updated = { ...thread, status };
       this.consultations = this.consultations.map((item) => item.id === thread.id ? updated : item);
       if (this.selectedConversation?.id === thread.id) this.selectedConversation = updated;
-      this.notice = status === 'aceptada' ? 'Solicitud aceptada. Ya puedes conversar con el paciente.' : 'Solicitud rechazada.';
+      if (status === 'aceptada') {
+        this.selectedConversation = updated;
+        this.messages = [];
+        void this.refreshMessages();
+        this.notice = 'Solicitud aceptada. El paciente ya está en tus contactos de Chat.';
+      } else this.notice = 'Solicitud rechazada.';
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo actualizar la solicitud.'; }
     finally { this.cdr.markForCheck(); }
   }
-  beginReport(thread: Consultation): void { this.reportingThread = thread; this.reportDraft = { reason: 'Atención recibida', details: '' }; this.reportEvidenceFile = null; }
+  beginReport(thread: Consultation): void {
+    this.reportingThread = thread;
+    this.reportDraft = { reason: this.isDoctor ? 'Conducta inapropiada' : 'Atención recibida', details: '' };
+    this.reportEvidenceFile = null;
+    this.error = '';
+  }
   onReportEvidenceFile(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0] ?? null;
     if (!file) { this.reportEvidenceFile = null; return; }
@@ -676,6 +765,20 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   }
   paymentMethodLabel(value?: string | null): string {
     return ({ tarjeta: 'Tarjeta con Stripe', transferencia: 'Transferencia bancaria', efectivo: 'Efectivo en consulta', pago_movil: 'Pago móvil', otro: 'Otro medio acordado' } as Record<string, string>)[value ?? ''] ?? 'Por acordar con el dermatólogo';
+  }
+  downloadPaymentReceipt(appointment: Appointment): void {
+    if (!['pagado', 'reembolsado'].includes(appointment.payment_status)) return;
+    const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
+    const formattedDate = appointment.paid_at ? new Date(appointment.paid_at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' }) : 'No disponible; pago anterior a activar el historial.';
+    const amount = appointment.consultation_fee === null ? 'Importe no disponible' : new Intl.NumberFormat('es', { style: 'currency', currency: appointment.payment_currency || 'DOP' }).format(Number(appointment.consultation_fee));
+    const html = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Comprobante MyTexture</title><style>body{font:16px Arial,sans-serif;color:#183d46;max-width:680px;margin:40px auto;padding:28px;border:1px solid #d6e6e3;border-radius:16px}h1{font:32px Georgia,serif;margin:0 0 8px}p{color:#587175;line-height:1.6}.row{display:flex;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid #e2ece8}.amount{font-size:24px;font-weight:700;color:#14869c}.foot{margin-top:24px;font-size:12px}</style><body><p>MYTEXTURE · COMPROBANTE DE PAGO</p><h1>Comprobante de cita</h1><p>Este documento resume el estado que MyTexture tiene registrado para tu cita.</p><div class="row"><span>Profesional</span><strong>${escapeHtml(this.doctorName(appointment.dermatologist_id))}</strong></div><div class="row"><span>Fecha de la cita</span><strong>${escapeHtml(appointment.appointment_date)} · ${escapeHtml(appointment.appointment_time.slice(0, 5))}</strong></div><div class="row"><span>Fecha del pago registrado</span><strong>${escapeHtml(formattedDate)}</strong></div><div class="row"><span>Medio de pago</span><strong>${escapeHtml(this.paymentMethodLabel(appointment.payment_method))}</strong></div><div class="row"><span>Estado</span><strong>${appointment.payment_status === 'reembolsado' ? 'Reembolsado' : 'Pagado'}</strong></div><div class="row"><span>Importe</span><strong class="amount">${escapeHtml(amount)}</strong></div><p class="foot">Comprobante informativo de MyTexture. No es una factura fiscal ni un recibo emitido por el banco o proveedor de pago.</p><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))</script></body></html>`;
+    const file = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mytexture-comprobante-${appointment.id.slice(0, 8)}.html`;
+    document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
   onPaymentMethodChange(): void {
     if (this.profile.payment_method === 'tarjeta') {

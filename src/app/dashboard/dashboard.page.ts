@@ -12,8 +12,8 @@ import { ExpertsPanelComponent } from './experts-panel.component';
 registerLocaleData(localeEs);
 
 
-type DashboardView = 'inicio' | 'ia' | 'analisis-visual' | 'rutinas' | 'expertos' | 'citas' | 'solicitudes' | 'chat' | 'productos' | 'progreso' | 'perfil' | 'doctor-inicio' | 'doctor-citas' | 'doctor-pagos' | 'doctor-solicitudes' | 'doctor-chat' | 'doctor-denuncias' | 'doctor-config';
-type ExpertSection = 'directory' | 'patient-appointments' | 'patient-requests' | 'patient-chat' | 'home' | 'appointments' | 'payments' | 'requests' | 'chat' | 'reports' | 'settings';
+type DashboardView = 'inicio' | 'ia' | 'analisis-visual' | 'rutinas' | 'expertos' | 'citas' | 'solicitudes' | 'chat' | 'productos' | 'progreso' | 'perfil' | 'doctor-inicio' | 'doctor-citas' | 'doctor-pagos' | 'doctor-solicitudes' | 'doctor-chat' | 'doctor-productos' | 'doctor-denuncias' | 'doctor-config';
+type ExpertSection = 'directory' | 'patient-appointments' | 'patient-requests' | 'patient-chat' | 'home' | 'appointments' | 'payments' | 'requests' | 'chat' | 'products' | 'reports' | 'settings';
 interface RoutineRow extends DashboardRow { title: string; category: string; steps: string; frequency: string; daypart?: string; reminder_time: string | null; reminder_weekday?: number | null; image_path: string | null; imageUrl?: string }
 interface EventRow extends DashboardRow { routine_id: string | null; title: string; due_at: string; completed: boolean }
 interface ProductRow extends DashboardRow { name: string; brand: string; category: string; notes: string; usage_instructions: string; warnings: string; photo_path: string | null; ai_recommended: boolean; photoUrl?: string }
@@ -30,6 +30,7 @@ interface AvailabilityRow extends DashboardRow { weekday: number; start_time: st
 interface AppointmentRow extends DashboardRow { dermatologist_id: string; appointment_date: string; appointment_time: string; reason: string; status: string; payment_status: string; consultation_fee: number | null; requested_duration_minutes?: number }
 interface ProfileRow extends DashboardRow { full_name: string; age: number | null }
 interface AppointmentNotification extends DashboardRow { appointment_id: string; event_type: 'confirmada' | 'rechazada' | 'reprogramada' | 'cancelada'; rejection_note?: string | null; read_at: string | null }
+interface AdminNotification extends DashboardRow { title: string; body: string; related_id: string | null; read_at: string | null }
 
 @Component({
   selector: 'app-dashboard',
@@ -91,6 +92,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   aiRequests: AiRow[] = [];
   chatMessages: ChatMessageRow[] = [];
   appointmentNotifications: AppointmentNotification[] = [];
+  adminNotifications: AdminNotification[] = [];
   private stopRealtime: (() => void) | null = null;
   private realtimeFallbackPoll = 0;
   private realtimeRefreshTimer = 0;
@@ -179,15 +181,15 @@ export class DashboardPage implements OnInit, OnDestroy {
       const patientSections: Record<string, ExpertSection> = { expertos: 'directory', citas: 'patient-appointments', solicitudes: 'patient-requests', chat: 'patient-chat' };
       return patientSections[this.activeView] ?? 'directory';
     }
-    const sections: Record<string, ExpertSection> = { 'doctor-inicio': 'home', 'doctor-citas': 'appointments', 'doctor-pagos': 'payments', 'doctor-solicitudes': 'requests', 'doctor-chat': 'chat', 'doctor-denuncias': 'reports', 'doctor-config': 'settings' };
+    const sections: Record<string, ExpertSection> = { 'doctor-inicio': 'home', 'doctor-citas': 'appointments', 'doctor-pagos': 'payments', 'doctor-solicitudes': 'requests', 'doctor-chat': 'chat', 'doctor-productos': 'products', 'doctor-denuncias': 'reports', 'doctor-config': 'settings' };
     return sections[this.activeView] ?? 'home';
   }
   get viewTitle(): string {
-    const titles: Record<DashboardView, string> = { inicio: 'Inicio', ia: 'Análisis IA', 'analisis-visual': 'Análisis visual', rutinas: 'Mis rutinas', expertos: 'Dermatólogos', citas: 'Mis citas', solicitudes: 'Solicitudes', chat: 'Chat', productos: 'Mis productos', progreso: 'Mi progreso', perfil: 'Mi perfil', 'doctor-inicio': 'Panel profesional', 'doctor-citas': 'Citas', 'doctor-pagos': 'Pagos', 'doctor-solicitudes': 'Solicitudes', 'doctor-chat': 'Chat', 'doctor-denuncias': 'Denuncias', 'doctor-config': 'Perfil profesional' };
+    const titles: Record<DashboardView, string> = { inicio: 'Inicio', ia: 'Análisis IA', 'analisis-visual': 'Análisis visual', rutinas: 'Mis rutinas', expertos: 'Dermatólogos', citas: 'Mis citas', solicitudes: 'Solicitudes', chat: 'Chat', productos: 'Mis productos', progreso: 'Mi progreso', perfil: 'Mi perfil', 'doctor-inicio': 'Panel profesional', 'doctor-citas': 'Citas', 'doctor-pagos': 'Pagos', 'doctor-solicitudes': 'Solicitudes', 'doctor-chat': 'Chat', 'doctor-productos': 'Catálogo', 'doctor-denuncias': 'Denuncias', 'doctor-config': 'Perfil profesional' };
     return titles[this.activeView];
   }
   get chatUnreadCount(): number { return this.chatMessages.filter((message) => message.sender_id !== this.session?.user?.id && !message.read_at).length; }
-  get unreadCount(): number { return this.aiRequests.filter((item) => item.status === 'completed' && !item.read_at).length + this.appointmentNotifications.filter((item) => !item.read_at).length + (this.aiBusy ? 1 : 0) + this.chatUnreadCount; }
+  get unreadCount(): number { return this.aiRequests.filter((item) => item.status === 'completed' && !item.read_at).length + this.appointmentNotifications.filter((item) => !item.read_at).length + this.adminNotifications.filter((item) => !item.read_at).length + (this.aiBusy ? 1 : 0) + this.chatUnreadCount; }
   get aiConversations(): AiConversation[] {
     const groups = new Map<string, AiRow[]>();
     for (const item of [...this.aiRequests].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))) {
@@ -429,7 +431,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (!this.dashboardHasLoaded) this.loading = true;
     this.error = '';
     try {
-      const [routines, events, products, progress, consultations, aiRequests, doctors, availability, appointments, chatMessages, profiles, appointmentNotifications, productCatalog, skinScans] = await Promise.all([
+      const [routines, events, products, progress, consultations, aiRequests, doctors, availability, appointments, chatMessages, profiles, appointmentNotifications, adminNotifications, productCatalog, skinScans] = await Promise.all([
         this.data.list<RoutineRow>('routines'), this.data.list<EventRow>('routine_events', 'due_at.asc'),
         this.data.list<ProductRow>('products'), this.data.list<ProgressRow>('progress_entries', 'entry_date.desc'),
         this.data.list<ConsultationRow>('consultations'), this.data.list<AiRow>('ai_requests'),
@@ -439,6 +441,7 @@ export class DashboardPage implements OnInit, OnDestroy {
         this.data.list<ChatMessageRow>('consultation_messages', 'created_at.desc').catch(() => []),
         this.data.list<ProfileRow>('profiles').catch(() => []),
         this.isDoctor ? Promise.resolve([] as AppointmentNotification[]) : this.data.list<AppointmentNotification>('appointment_notifications', 'created_at.desc').catch(() => []),
+        this.data.list<AdminNotification>('admin_notifications', 'created_at.desc').catch(() => []),
         this.data.list<ProductCatalogRow>('product_catalog', 'name.asc').catch(() => []),
         this.data.list<SkinScanRow>('skin_scans', 'created_at.desc').catch((error) => {
           this.scanStorageError = error instanceof Error ? error.message : 'No se pudo leer el historial de fotos.';
@@ -460,6 +463,7 @@ export class DashboardPage implements OnInit, OnDestroy {
       this.aiRequests = aiRequests.map((row) => failedIds.has(row.id) ? { ...row, status: 'failed' } : row);
       this.chatMessages = chatMessages;
       this.appointmentNotifications = appointmentNotifications;
+      this.adminNotifications = adminNotifications;
       const ownProfile = profiles.find((row) => row.id === this.userId);
       if (ownProfile) {
         this.displayName = ownProfile.full_name || this.email.split('@')[0] || 'Mi perfil';
@@ -515,15 +519,18 @@ export class DashboardPage implements OnInit, OnDestroy {
   private async markNotificationsRead(): Promise<void> {
     const unread = this.aiRequests.filter((item) => item.status === 'completed' && !item.read_at);
     const appointmentUnread = this.appointmentNotifications.filter((item) => !item.read_at);
-    if (!unread.length && !appointmentUnread.length) return;
+    const adminUnread = this.adminNotifications.filter((item) => !item.read_at);
+    if (!unread.length && !appointmentUnread.length && !adminUnread.length) return;
     const now = new Date().toISOString();
     try {
       await Promise.all([
         ...unread.map((item) => this.data.update<AiRow>('ai_requests', item.id, { read_at: now })),
         ...(appointmentUnread.length ? [this.data.rpc('mark_my_appointment_notifications_read', {})] : []),
+        ...(adminUnread.length ? [this.data.rpc('mark_my_admin_notifications_read', {})] : []),
       ]);
       this.aiRequests = this.aiRequests.map((item) => item.read_at ? item : { ...item, read_at: now });
       this.appointmentNotifications = this.appointmentNotifications.map((item) => item.read_at ? item : { ...item, read_at: now });
+      this.adminNotifications = this.adminNotifications.map((item) => item.read_at ? item : { ...item, read_at: now });
     } catch { /* The answer is still available in the IA section. */ }
   }
   appointmentNotificationTitle(item: AppointmentNotification): string {
@@ -566,10 +573,13 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !this.routines.length) return;
     const now = new Date();
     const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const minuteKey = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const currentMinute = now.getHours() * 60 + now.getMinutes();
     for (const routine of this.routines) {
       const reminderDayMatches = routine.frequency === 'Diaria' || routine.reminder_weekday === now.getDay();
-      if (!routine.reminder_time || !reminderDayMatches || routine.reminder_time.slice(0, 5) !== minuteKey || this.routineCompletedToday(routine)) continue;
+      const [reminderHour, reminderMinute] = (routine.reminder_time ?? '').slice(0, 5).split(':').map(Number);
+      const scheduledMinute = reminderHour * 60 + reminderMinute;
+      const reminderIsDue = Number.isFinite(scheduledMinute) && currentMinute >= scheduledMinute && currentMinute - scheduledMinute <= 60;
+      if (!routine.reminder_time || !reminderDayMatches || !reminderIsDue || this.routineCompletedToday(routine)) continue;
       const sentKey = `mytexture-routine-reminder-${this.userId}-${routine.id}-${dateKey}`;
       if (localStorage.getItem(sentKey)) continue;
       const reminder = new Notification(`Hora de ${routine.title}`, {
@@ -689,6 +699,9 @@ export class DashboardPage implements OnInit, OnDestroy {
       this.productSearch = '';
       this.notice = 'Producto agregado a tu colección. Puedes editarlo y añadir una foto.';
     });
+  }
+  isCatalogProductSaved(row: ProductCatalogRow): boolean {
+    return this.products.some((item) => item.name.toLocaleLowerCase('es') === row.name.toLocaleLowerCase('es') && item.brand.toLocaleLowerCase('es') === row.brand.toLocaleLowerCase('es'));
   }
   editViewedProduct(): void { const row = this.viewingProduct; if (row) { this.viewingProduct = null; this.editProduct(row); } }
   deleteProduct(row: ProductRow): void { this.productPendingDelete = row; }

@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe, JsonPipe } from '@angular/common';
 import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { DashboardDataService } from '../dashboard/dashboard-data.service';
 
 type AdminSection = 'resumen' | 'denuncias' | 'pagos' | 'cuentas' | 'dermatologos' | 'productos' | 'revisiones' | 'ia' | 'auditoria' | 'conservacion';
@@ -13,7 +14,7 @@ interface AdminAiRequest { id: string; user_id: string; full_name: string | null
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [DatePipe, JsonPipe],
+  imports: [DatePipe, JsonPipe, FormsModule],
   templateUrl: './admin.page.html',
   styleUrl: './admin.page.scss',
 })
@@ -38,6 +39,13 @@ export class AdminPage implements OnInit {
   aiTotal = 0;
   aiLoading = false;
   aiOffset = 0;
+  productModalOpen = false;
+  editingCatalogProduct: any | null = null;
+  productDraft = this.emptyProductDraft();
+
+  private emptyProductDraft(): { name: string; brand: string; category: string; characteristics: string; description: string; usage_instructions: string; warnings: string; image_url: string; active: boolean } {
+    return { name: '', brand: 'MyTexture selección', category: 'piel', characteristics: '', description: '', usage_instructions: '', warnings: '', image_url: '', active: true };
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -112,14 +120,43 @@ export class AdminPage implements OnInit {
     await this.perform('pay_payout', payout.id, { reference }, 'Pago marcado como realizado.');
   }
 
-  async editProduct(product: any): Promise<void> {
-    const description = window.prompt('Descripción del producto:', product.description ?? '');
-    if (description === null) return;
-    const usage_instructions = window.prompt('Instrucciones de uso:', product.usage_instructions ?? '');
-    if (usage_instructions === null) return;
-    const warnings = window.prompt('Advertencias:', product.warnings ?? '');
-    if (warnings === null) return;
-    await this.perform('edit_product', product.id, { description, usage_instructions, warnings }, 'Contenido del producto actualizado.');
+  createProduct(): void { this.editingCatalogProduct = null; this.productDraft = this.emptyProductDraft(); this.productModalOpen = true; }
+
+  editProduct(product: any): void {
+    this.editingCatalogProduct = product;
+    this.productDraft = { name: product.name, brand: product.brand, category: product.category, characteristics: (product.characteristics ?? []).join(', '), description: product.description, usage_instructions: product.usage_instructions, warnings: product.warnings ?? '', image_url: product.image_url ?? '', active: product.active };
+    this.productModalOpen = true;
+  }
+
+  closeProductModal(): void { if (!this.busy) this.productModalOpen = false; }
+
+  async saveCatalogProduct(event: Event): Promise<void> {
+    event.preventDefault();
+    const name = this.productDraft.name.trim();
+    const description = this.productDraft.description.trim();
+    const usage = this.productDraft.usage_instructions.trim();
+    if (name.length < 2 || description.length < 3 || usage.length < 3) return;
+    this.busy = true; this.error = ''; this.notice = '';
+    try {
+      const product = { ...this.productDraft, name, brand: this.productDraft.brand.trim() || 'MyTexture selección', category: this.productDraft.category, characteristics: this.productDraft.characteristics.split(',').map((item) => item.trim()).filter(Boolean), description, usage_instructions: usage, warnings: this.productDraft.warnings.trim(), image_url: this.productDraft.image_url.trim() || null };
+      await this.dataService.rpc('admin_save_product', { p_id: this.editingCatalogProduct?.id ?? null, p_product: product });
+      this.notice = this.editingCatalogProduct ? 'Producto actualizado.' : 'Producto agregado al catálogo.';
+      this.productModalOpen = false;
+      this.editingCatalogProduct = null;
+      await this.refresh();
+    } catch (error) { this.error = this.message(error); }
+    finally { this.busy = false; }
+  }
+
+  async deleteProduct(product: any): Promise<void> {
+    if (!window.confirm(`¿Eliminar “${product.name}” del catálogo? Las colecciones personales que ya lo guardaron no se borran.`)) return;
+    this.busy = true; this.error = ''; this.notice = '';
+    try {
+      await this.dataService.rpc('admin_delete_product', { p_id: product.id });
+      this.notice = 'Producto eliminado del catálogo.';
+      await this.refresh();
+    } catch (error) { this.error = this.message(error); }
+    finally { this.busy = false; }
   }
 
   async editRetention(policy: any): Promise<void> {

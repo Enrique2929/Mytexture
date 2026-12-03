@@ -20,18 +20,25 @@ create index if not exists consultation_reports_evidence_path
   where evidence_path is not null;
 
 drop policy if exists "Patients report their own consultations" on public.consultation_reports;
-create policy "Patients report their own consultations" on public.consultation_reports
+drop policy if exists "Consultation participants submit reports" on public.consultation_reports;
+create policy "Consultation participants submit reports" on public.consultation_reports
   for insert to authenticated with check (
     reporter_id = (select auth.uid())
     and (evidence_path is null or (storage.foldername(evidence_path))[1] = (select auth.uid())::text)
     and exists (
       select 1 from public.consultations c
       where c.id = consultation_id
-        and c.user_id = (select auth.uid())
         and c.dermatologist_id = consultation_reports.dermatologist_id
+        and c.status in ('aceptada', 'agendada', 'respondida')
+        and (
+          c.user_id = (select auth.uid())
+          or (
+            c.dermatologist_id = (select auth.uid())
+            and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'dermatologo')
+          )
+        )
     )
   );
-
 drop policy if exists "Report parties read attached evidence" on storage.objects;
 create policy "Report parties read attached evidence" on storage.objects
   for select to authenticated using (

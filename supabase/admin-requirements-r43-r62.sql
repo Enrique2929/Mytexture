@@ -183,8 +183,19 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 begin
   if not public.is_platform_admin() then raise exception 'Acceso administrativo requerido.'; end if;
   return jsonb_build_object(
-    'reports',(select coalesce(jsonb_agg(to_jsonb(r)||jsonb_build_object('reporter_name',rp.full_name,'doctor_name',dp.display_name)), '[]'::jsonb)
-      from public.consultation_reports r left join public.profiles rp on rp.id=r.reporter_id left join public.doctor_profiles dp on dp.id=r.dermatologist_id),
+    'reports',(select coalesce(jsonb_agg(to_jsonb(r)||jsonb_build_object(
+        'reporter_name',rp.full_name,
+        'reporter_role',rp.role,
+        'doctor_name',dp.display_name,
+        'patient_name',patient.full_name,
+        'reported_person_name',case when r.reporter_id=r.dermatologist_id then patient.full_name else dp.display_name end,
+        'reported_person_role',case when r.reporter_id=r.dermatologist_id then 'usuario' else 'dermatologo' end
+      )), '[]'::jsonb)
+      from public.consultation_reports r
+      left join public.profiles rp on rp.id=r.reporter_id
+      left join public.doctor_profiles dp on dp.id=r.dermatologist_id
+      left join public.consultations c on c.id=r.consultation_id
+      left join public.profiles patient on patient.id=c.user_id),
     'payouts',(select coalesce(jsonb_agg(to_jsonb(x)||jsonb_build_object('doctor_name',d.display_name,'appointment_date',a.appointment_date)), '[]'::jsonb)
       from public.dermatologist_payouts x join public.doctor_profiles d on d.id=x.dermatologist_id join public.appointments a on a.id=x.appointment_id),
     'appointments',(select coalesce(jsonb_agg(to_jsonb(a)||jsonb_build_object('doctor_name',d.display_name,'patient_name',p.full_name)), '[]'::jsonb)
@@ -240,8 +251,12 @@ begin
     v_message:=left(coalesce(p_data->>'message','La administración actualizó el estado de tu denuncia.'),1000);
     insert into public.admin_notifications(user_id,title,body,related_id) values(v_user,'Actualización de denuncia',v_message,v_id);
     insert into public.admin_notifications(user_id,title,body,related_id)
-      select r.dermatologist_id,'Actualización de denuncia','La administración actualizó el estado de una denuncia relacionada con tu perfil.',v_id
-      from public.consultation_reports r where r.id=v_id and r.dermatologist_id<>v_user;
+      select case when r.reporter_id=r.dermatologist_id then c.user_id else r.dermatologist_id end,
+        'Actualización de denuncia','La administración actualizó el estado de una denuncia relacionada contigo.',v_id
+      from public.consultation_reports r
+      join public.consultations c on c.id=r.consultation_id
+      where r.id=v_id
+        and case when r.reporter_id=r.dermatologist_id then c.user_id else r.dermatologist_id end <> v_user;
   when 'record_payout' then
     insert into public.dermatologist_payouts(appointment_id,dermatologist_id,amount,currency)
     select a.id,a.dermatologist_id,a.consultation_fee,coalesce(a.payment_currency,'USD') from public.appointments a

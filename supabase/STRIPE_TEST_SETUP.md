@@ -15,7 +15,7 @@ Si Stripe no te permite abrir una cuenta por el país de tu comercio, no falsifi
 En **Developers → Webhooks → Add destination**, crea un endpoint con esta URL:
 
 ```text
-https://lzdhwctjmfgogjkrduwg.supabase.co/functions/v1/stripe-webhook
+https://TU_PROJECT_REF.supabase.co/functions/v1/stripe-webhook
 ```
 
 Selecciona estos eventos:
@@ -35,11 +35,11 @@ Desde una terminal abierta en la carpeta del proyecto:
 
 ```powershell
 npx supabase login
-npx supabase link --project-ref lzdhwctjmfgogjkrduwg
-npx supabase secrets set STRIPE_SECRET_KEY=sk_test_TU_CLAVE STRIPE_WEBHOOK_SECRET=whsec_TU_SECRETO APP_URL=http://localhost:4200 --project-ref lzdhwctjmfgogjkrduwg
-npx supabase functions deploy create-stripe-checkout --no-verify-jwt --project-ref lzdhwctjmfgogjkrduwg
-npx supabase functions deploy stripe-webhook --no-verify-jwt --project-ref lzdhwctjmfgogjkrduwg
-npx supabase functions deploy refund-appointment --no-verify-jwt --project-ref lzdhwctjmfgogjkrduwg
+npx supabase link --project-ref TU_PROJECT_REF
+npx supabase secrets set STRIPE_SECRET_KEY=sk_test_TU_CLAVE STRIPE_WEBHOOK_SECRET=whsec_TU_SECRETO APP_URL=http://localhost:4200 --project-ref TU_PROJECT_REF
+npx supabase functions deploy create-stripe-checkout --no-verify-jwt --project-ref TU_PROJECT_REF
+npx supabase functions deploy stripe-webhook --no-verify-jwt --project-ref TU_PROJECT_REF
+npx supabase functions deploy refund-appointment --no-verify-jwt --project-ref TU_PROJECT_REF
 ```
 
 Reemplaza los valores de ejemplo en tu terminal, no en un chat. No agregues `service_role` manualmente: Supabase proporciona esa variable a la Edge Function. Stripe Checkout toma los métodos habilitados desde **Stripe Dashboard → Settings → Payments → Payment methods**; confirma que Tarjetas esté habilitada en el Sandbox.

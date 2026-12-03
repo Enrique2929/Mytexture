@@ -1,17 +1,18 @@
 import { expect, test } from '@playwright/test';
 
 test('loads the MyTexture app shell', async ({ page }) => {
-  const navigation = await page.goto('/');
-  await expect(page.locator('app-root')).toBeVisible();
+  const navigation = await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.home-shell')).toBeVisible({ timeout: 8_000 });
   await expect(page).toHaveTitle('MyTexture');
 
-  const domReadyMs = await page.evaluate(() => {
+  const timings = await page.evaluate(() => {
     const timing = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    return timing?.domContentLoadedEventEnd ?? 0;
+    return { domReadyMs: timing?.domContentLoadedEventEnd ?? 0, shellVisibleMs: performance.now() };
   });
   expect(navigation?.ok()).toBeTruthy();
-  expect(domReadyMs).toBeGreaterThan(0);
-  expect(domReadyMs).toBeLessThan(8_000);
+  expect(timings.domReadyMs).toBeGreaterThan(0);
+  expect(timings.domReadyMs).toBeLessThan(8_000);
+  expect(timings.shellVisibleMs).toBeLessThan(8_000);
 });
 
 test('keeps the page within common phone, tablet, and desktop widths', async ({ page }) => {

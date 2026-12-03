@@ -18,10 +18,13 @@ La interfaz privada está en `/admin`. La autorización se verifica con `private
 | R59 | Guía para configurar copias y recuperación desde el panel de Supabase. La app no administra los respaldos del proveedor. |
 | R62 | Políticas de conservación visibles; el plazo de solicitudes de IA fallidas es editable y se aplica al borrado programado. Fotos, cuentas y pagos siguen los mecanismos indicados en `DATA_RETENTION.md`. |
 
+El complemento `supabase/requirements-r38-r42-r49-r53-completion.sql` agrega fecha de pago para nuevos cobros, lectura en tiempo real de avisos, y altas, edición completa y eliminación de productos desde las RPC administrativas. La app registra estos cambios en auditoría. Los comprobantes son documentos informativos descargables, no facturas fiscales.
+
 ## Instalación privada
 
 1. Ejecuta `supabase/admin-requirements-r43-r62.sql` después de la instalación completa descrita en `SUPABASE_SETUP.md`.
-2. Desde SQL Editor, añade el UUID del usuario administrador a `private.admin_members`. Obtén el UUID en **Authentication → Users**. No cambies el rol desde metadatos públicos ni pongas `service_role` en el frontend.
-3. Inicia sesión con esa cuenta y abre `/admin`. El resto de cuentas no puede consultar los RPC administrativos.
-4. Habilita `pg_cron` y configura su tarea para que el borrado por retención se ejecute a diario.
-5. Configura la retención y prueba una restauración de respaldo según el plan disponible en Supabase. Las condiciones de respaldo no las controla esta migración.
+2. Ejecuta `supabase/requirements-r38-r42-r49-r53-completion.sql` después de esa migración.
+3. Desde SQL Editor, añade el UUID del usuario administrador a `private.admin_members`. Obtén el UUID en **Authentication → Users**. No cambies el rol desde metadatos públicos ni pongas `service_role` en el frontend.
+4. Inicia sesión con esa cuenta y abre `/admin`. El resto de cuentas no puede consultar los RPC administrativos.
+5. Habilita `pg_cron` y configura su tarea para que el borrado por retención se ejecute a diario.
+6. Configura la retención y prueba una restauración de respaldo según el plan disponible en Supabase. Las condiciones de respaldo no las controla esta migración.
