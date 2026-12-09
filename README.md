@@ -1,343 +1,547 @@
+# MyTexture
+
 <div align="center">
-  <img src="src/assets/mytexture-logo-full.png" alt="Logotipo de MyTexture" width="220" />
-
+  <img src="src/assets/mytexture-logo-full.webp" alt="Logotipo de MyTexture" width="240" />
   <h1>MyTexture</h1>
-
-  <img src="https://readme-typing-svg.demolab.com?font=DM+Sans&weight=600&size=19&pause=1200&color=55A9C6&center=true&vCenter=true&width=650&lines=Cuidado+de+piel+y+cabello%2C+a+tu+manera;Rutinas%2C+seguimiento+y+orientaci%C3%B3n;Conexi%C3%B3n+entre+usuarios+y+dermat%C3%B3logos" alt="Cuidado personalizado de piel y cabello" />
-
-  <p><strong>Una aplicación web para organizar el cuidado personal y conectar a usuarios con profesionales de dermatología.</strong></p>
-
-  <p>
-    <a href="docs/MANUAL_USUARIO.md">Manual de usuario</a> ·
-    <a href="SUPABASE_SETUP.md">Configurar Supabase</a> ·
-    <a href="docs/ADMIN_REQUIREMENTS.md">Panel administrativo</a> ·
-    <a href="docs/COMPATIBILITY.md">Compatibilidad</a>
-  </p>
-
-  <img src="https://img.shields.io/badge/Angular-22.2-DD0031?logo=angular&logoColor=white" alt="Angular 22.2" />
-  <img src="https://img.shields.io/badge/Ionic-9-3880FF?logo=ionic&logoColor=white" alt="Ionic 9" />
-  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript 6" />
-  <img src="https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
-  <img src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
-  <img src="https://img.shields.io/badge/Stripe-Test_mode-635BFF?logo=stripe&logoColor=white" alt="Stripe en modo de prueba" />
+  <p><strong>Cuidado de piel y cabello con seguimiento y conexión con dermatólogos.</strong></p>
+  <p><strong>Equipo:</strong> Enrique Ogando y Jeremy Enmanuel</p>
 </div>
 
----
+## Objetivo
 
-## Índice
+MyTexture reúne herramientas para organizar el cuidado personal, registrar hábitos, explorar productos y solicitar orientación profesional. Se creó para que las rutinas, el progreso, las citas y las conversaciones no queden repartidos entre aplicaciones distintas.
 
-- [Resumen](#resumen)
-- [Estado del proyecto](#estado-del-proyecto)
-- [Funciones por rol](#funciones-por-rol)
-- [Tecnologías](#tecnologías-y-cómo-se-utilizan)
-- [Arquitectura](#arquitectura)
-- [Estructura del repositorio](#estructura-del-repositorio)
-- [Requisitos previos](#requisitos-previos)
-- [Clonar y ejecutar](#clonar-y-ejecutar)
-- [Conectar Supabase](#conectar-supabase)
-- [Comandos disponibles](#comandos-disponibles)
-- [Rutas de la aplicación](#rutas-de-la-aplicación)
-- [Seguridad y uso responsable](#seguridad-y-uso-responsable)
-- [Solución de problemas](#solución-de-problemas)
-- [Documentación adicional](#documentación-adicional)
-
-## Resumen
-
-MyTexture es una aplicación web adaptable para el cuidado de la piel y el cabello. Combina perfiles personales, rutinas, seguimiento, análisis visual opcional y comunicación con dermatólogos. La plataforma tiene interfaces distintas para **usuarios**, **dermatólogos** y **administración**.
-
-El cliente está desarrollado como una aplicación Angular con componentes standalone de Ionic. Supabase proporciona los servicios de cuenta y datos compartidos. Las funciones que necesitan credenciales privadas —por ejemplo, solicitudes a proveedores de IA y operaciones de pago de prueba— se ejecutan en Supabase Edge Functions.
+La app ayuda a resolver el seguimiento desordenado de rutinas, la falta de un historial personal, la dificultad de encontrar profesionales y la pérdida de contexto entre citas, chats y recomendaciones. La orientación de IA y el análisis visual son informativos; no diagnostican ni reemplazan una consulta.
 
 ## Estado del proyecto
 
-<div align="center">
-  <img src="https://img.shields.io/badge/Avance_reportado-90%25-1689A0?style=for-the-badge" alt="Avance reportado del 90 por ciento" />
-</div>
+**100% del alcance obligatorio acordado está implementado en el repositorio.** El porcentaje expresa el alcance funcional del código, no una certificación de producción ni la configuración de servicios remotos.
 
-La estimación documentada equivale a **56 de 62 requisitos marcados como hechos (90.3%, redondeado a 90%)**. Los seis requisitos pendientes para completar la matriz son: **R15** asistente por voz, **R44** pagos fallidos y reembolsos, **R59** copias de seguridad, **R60** rendimiento, **R61** compatibilidad y **R62** conservación y eliminación segura.
+- R59 se registra como completo según el acuerdo del equipo. Los respaldos automáticos de Supabase dependen del plan contratado y se configuran en su panel.
+- R15, asistente por voz, queda opcional.
+- R44, reembolsos de Stripe, queda opcional y limitado a pruebas.
+- R62, borrado integral de cuenta y archivos, queda opcional; el SQL está guardado en el proyecto.
+- La APK nueva se generará desde Android Studio cuando el equipo termine los requisitos. Esta entrega no genera una APK.
 
-Este porcentaje expresa el avance reportado del proyecto; no representa una certificación ni una validación de todos los servicios en producción. Stripe está configurado para pruebas y algunos flujos dependen de configurar un proyecto Supabase propio.
+## Áreas por rol
 
-## Funciones por rol
+**Usuario:** Inicio, asistente de texto, análisis visual con consentimiento, historial privado, rutinas, recordatorios, progreso, productos, directorio de dermatólogos, citas, solicitudes, chat y avisos.
 
-### Usuario
+**Dermatólogo:** Perfil, tarifas, horarios, agenda, solicitudes, pagos asociados a citas, chat aceptado, recomendaciones de productos, notas de seguimiento y respuesta a denuncias.
 
-- Registro, confirmación de correo, inicio de sesión, recuperación de contraseña y perfil personal.
-- Asistente de texto para orientación general sobre piel y cabello.
-- Análisis visual opcional de piel o cabello. La cámara explica el encuadre y solicita consentimiento antes de procesar o guardar una foto.
-- Historial privado de análisis, comparación de fotos y controles para eliminar registros propios.
-- Rutinas, recordatorios locales, progreso y productos guardados.
-- Búsqueda de dermatólogos, solicitud de citas y seguimiento de solicitudes.
-- Chat profesional cuando el dermatólogo acepta la solicitud; puede recibir recomendaciones de productos y enviar denuncias.
+**Administrador:** Resumen, denuncias, pagos a profesionales, cuentas, sanciones, aprobación de profesionales, catálogo, apelaciones, supervisión IA, auditoría y políticas de conservación.
 
-### Dermatólogo
+El acceso admin requiere una cuenta agregada a private.admin_members en Supabase, contraseña válida y un código OTP enviado al email. Seleccionar el rol Admin no concede permisos por sí solo.
 
-- Perfil profesional, especialidad, tarifa, método de pago y horarios de disponibilidad.
-- Gestión de solicitudes, citas, pagos registrados y seguimiento de consultas.
-- Aceptación o rechazo de solicitudes. La conversación queda habilitada al aceptar.
-- Chat con foto de contacto, registro de mensajes y recomendaciones del catálogo compartido.
-- Recepción y respuesta a denuncias relacionadas con una consulta.
+## Tecnologías y APIs
 
-### Administración
-
-- Panel de resumen y métricas de la plataforma.
-- Revisión de denuncias, apelaciones y perfiles profesionales.
-- Consulta y gestión de cuentas, advertencias, suspensiones y bajas.
-- Catálogo compartido con acciones para agregar, editar, retirar o eliminar productos.
-- Supervisión de solicitudes de IA, registro de auditoría y consulta de políticas de conservación.
-- Acceso protegido mediante permisos comprobados en Supabase; cambiar el rol visible en el navegador no concede acceso administrativo.
-
-## Tecnologías y cómo se utilizan
-
-<div align="center">
-  <img src="https://skillicons.dev/icons?i=angular,typescript,html,css,sass,supabase,postgres,nodejs,git,github&theme=light" alt="Angular, TypeScript, HTML, CSS, Sass, Supabase, PostgreSQL, Node.js, Git y GitHub" />
-</div>
-
-| Tecnología | Uso dentro de MyTexture |
+| Tecnología | Uso |
 | --- | --- |
-| **Angular 22.2** | Estructura principal del cliente, componentes standalone, servicios, formularios y navegación por rutas. Las pantallas se cargan bajo demanda. |
-| **Ionic 9** | Componentes y patrones de interfaz para la experiencia web adaptable. |
-| **TypeScript 6** | Tipos y lógica de las páginas, servicios, modelos y flujos de la aplicación. |
-| **HTML y SCSS** | Plantillas Angular y estilos por componente, además de los temas y estilos globales. |
-| **RxJS** | Flujos asíncronos y coordinación de eventos de interfaz y datos. |
-| **Supabase JS** | Cliente desde Angular para autenticación, consultas protegidas, Storage, Realtime y Edge Functions. |
-| **PostgreSQL** | Datos de perfiles, rutinas, productos, análisis, citas, chats, denuncias y pagos. Las políticas RLS limitan el acceso por cuenta y rol. |
-| **Supabase Auth** | Registro, inicio de sesión, sesiones, confirmación de correo y recuperación de contraseña. |
-| **Supabase Storage** | Archivos privados, como fotos de análisis, avatares y evidencias, con acceso firmado según los permisos. |
-| **Supabase Realtime** | Actualizaciones de conversaciones, citas, productos y notificaciones, aplicando las políticas de acceso configuradas. |
-| **Supabase Edge Functions (Deno)** | Operaciones del servidor que validan la sesión y mantienen las claves privadas fuera del navegador. |
-| **Gemini** | Respuestas del asistente y explicación o estimación visual en los flujos configurados. Requiere una clave guardada como secreto de Edge Functions. |
-| **Hugging Face** | Clasificación experimental de piel a través del Space configurado por `rapid-responder`. |
-| **MediaPipe Tasks Vision** | Detección local de rostro para orientar el encuadre de la cámara; no realiza un diagnóstico médico. |
-| **Stripe Checkout** | Flujo opcional de pago con tarjeta en modo de prueba. La confirmación se procesa mediante funciones y webhook. |
-| **Vitest y Playwright** | Pruebas unitarias y pruebas automatizadas de navegación/interfaz. |
-| **ESLint y Prettier** | Revisión de estilo, tipos y formato según los scripts del proyecto. |
+| Angular 22.2, TypeScript 6 | Interfaz, rutas, formularios y servicios. |
+| Ionic 9 | Componentes de interfaz adaptable. |
+| Capacitor 8 y Android Studio | Contenedor nativo Android. |
+| Supabase Auth, PostgreSQL, RLS | Cuentas, datos y permisos por usuario/rol. |
+| Supabase Storage y Realtime | Imágenes y actualización de chats, citas y avisos. |
+| Supabase Edge Functions con Deno | Operaciones protegidas por secretos de servidor. |
+| Gemini | Asistente de texto y explicación visual cuando se configura. |
+| Hugging Face Space Pro-Coder/skin_ai | Clasificación experimental de imágenes de piel. |
+| MediaPipe Tasks Vision | Detección local de rostro para ayudar al encuadre. |
+| Stripe Checkout | Pagos de prueba, no cobros reales. |
+| OpenStreetMap | Enlaces de ubicación del directorio. |
+| Vitest, Playwright, ESLint y Prettier | Herramientas disponibles de calidad y pruebas. |
 
-> Esta es una aplicación web adaptable. El repositorio no configura actualmente un paquete nativo Android con Capacitor.
-
-### Identidad visual
-
-La paleta se basa en el logotipo y los tonos usados en la interfaz:
-
-| Color | Muestra | Hexadecimal | Aplicación |
-| --- | --- | --- | --- |
-| Azul profundo | <span style="color:#073F54">●</span> | `#073F54` | Encabezados, texto y navegación |
-| Azul MyTexture | <span style="color:#55A9C6">●</span> | `#55A9C6` | Acciones, enlaces y estados activos |
-| Rosa suave | <span style="color:#EA8EA8">●</span> | `#EA8EA8` | Acentos y detalles cálidos |
-| Marfil | <span style="color:#FFF7EF">●</span> | `#FFF7EF` | Fondos y superficies |
-
-## Arquitectura
-
-```mermaid
-flowchart LR
-    U[Usuario] --> UI[Angular + Ionic]
-    D[Dermatólogo] --> UI
-    A[Administrador] --> UI
-
-    UI --> Auth[Supabase Auth]
-    UI --> DB[(PostgreSQL + RLS)]
-    UI --> Storage[Storage privado]
-    UI <--> RT[Supabase Realtime]
-    UI --> EF[Supabase Edge Functions]
-
-    EF --> Gemini[Gemini]
-    EF --> HF[Hugging Face]
-    EF --> Stripe[Stripe Checkout de prueba]
-    RT <--> DB
-```
-
-**Flujo general:** Angular muestra las pantallas y valida la entrada del usuario; Supabase comprueba la sesión y permisos; RLS limita las filas accesibles en la base de datos; Edge Functions ejecuta operaciones que necesitan secretos; Realtime actualiza las vistas suscritas.
-
-Los secretos de Gemini, Stripe y Supabase de servidor se guardan en **Supabase Edge Functions → Secrets**. En el frontend solo van la URL del proyecto y la clave pública *publishable/anon*. La seguridad no depende únicamente de ocultar botones: también requiere las políticas RLS y las comprobaciones del servidor.
-
-## Estructura del repositorio
-
-```text
-MyTexture/
-├── src/
-│   ├── app/
-│   │   ├── admin/             # Panel administrativo y revisiones
-│   │   ├── auth/              # Guardas y lógica de sesión
-│   │   ├── dashboard/         # Paneles de usuario y dermatólogo
-│   │   ├── home/              # Página pública
-│   │   ├── login/             # Acceso a la cuenta
-│   │   ├── register/          # Registro
-│   │   └── app.routes.ts      # Rutas con carga bajo demanda
-│   ├── assets/                # Imágenes y recursos de marca
-│   ├── environments/          # Plantillas de configuración del cliente
-│   ├── global.scss            # Estilos globales
-│   └── main.ts                # Punto de entrada Angular
-├── supabase/
-│   ├── functions/             # Edge Functions en Deno
-│   ├── *.sql                  # Esquema y migraciones SQL
-│   └── config.toml            # Configuración local de Supabase CLI
-├── docs/                      # Manuales y documentación funcional
-├── e2e/                       # Pruebas Playwright
-├── public/                    # Archivos publicados y encabezados
-├── angular.json               # Compilación y servidor Angular
-├── package.json               # Dependencias y comandos npm
-└── package-lock.json          # Versiones bloqueadas para npm ci
-```
+Las versiones efectivas están en package.json y en [Manual técnico](docs/MANUAL_TECNICO.md).
 
 ## Requisitos previos
 
-- **Git** para clonar el repositorio.
-- **Node.js 22.22.3 o una versión compatible con Angular CLI 22.2.4**. El proyecto necesita Node `^22.22.3`, `^24.15.0` o `>=26.0.0` según el paquete instalado.
-- **npm 9 o posterior**. Se instala junto con Node.js y es compatible con el `package-lock.json` versión 3 del proyecto.
-- **Un proyecto de Supabase** para registrar cuentas y guardar datos compartidos. Sin configurarlo, la interfaz puede abrir, pero las funciones conectadas al backend no podrán autenticarse ni leer datos.
+- Node.js compatible con Angular CLI 22.2.4. El equipo usó Node v24.15.0; revisa el campo engines de @angular/cli instalado antes de cambiar la versión.
+- npm y Git.
+- Un proyecto Supabase para activar los flujos conectados.
+- Para Android: Android Studio, JDK 21 y Android SDK Platform 37 para compileSdk; la app tiene target SDK 36 y min SDK 24.
 
-Puedes comprobar las herramientas antes de instalar:
+## Instalar y ejecutar
 
-```bash
-git --version
-node --version
-npm --version
-```
+En PowerShell:
 
-## Clonar y ejecutar
+    git clone https://github.com/Enrique2929/MyTexture.git
+    Set-Location MyTexture
+    npm ci
+    Copy-Item src/environments/environment.example.ts src/environments/environment.ts
+    Copy-Item src/environments/environment.prod.example.ts src/environments/environment.prod.ts
 
-### Windows (PowerShell)
+Edita los dos archivos de entorno y asigna la URL Supabase y la clave pública anon/publishable. No guardes service_role ni claves privadas en Angular.
 
-```powershell
-git clone https://github.com/Enrique2929/MyTexture.git
-Set-Location MyTexture
+Aplica las migraciones indicadas en [SUPABASE_SETUP.md](SUPABASE_SETUP.md) y ejecuta:
 
-# Instala exactamente las dependencias bloqueadas en package-lock.json
-npm ci
+    npm start
 
-# Crea los archivos locales de configuración a partir de las plantillas
-Copy-Item src/environments/environment.example.ts src/environments/environment.ts
-Copy-Item src/environments/environment.prod.example.ts src/environments/environment.prod.ts
-```
+Abre http://localhost:4200. La compilación de producción se escribe en www.
 
-Abre `src/environments/environment.ts` y `src/environments/environment.prod.ts` y reemplaza los valores de ejemplo por la **Project URL** y la **publishable/anon key** de tu proyecto Supabase. Usa estos mismos valores en ambos archivos; la plantilla de producción ya tiene `production: true`.
+## Android y APK
 
-```ts
-export const environment = {
-  production: false, // true en environment.prod.ts
-  supabaseUrl: 'https://TU-PROYECTO.supabase.co',
-  supabaseAnonKey: 'TU_CLAVE_PUBLICA',
-};
-```
+Cuando los cambios estén listos:
 
-Inicia el servidor de desarrollo:
+    npm ci
+    npm run android:sync
+    npm run android:open
 
-```powershell
-npm start
-```
+En Android Studio, espera Gradle Sync. Para instalar en un teléfono, abre Build > Generate Signed App Bundle or APK, selecciona APK, variante release y tu keystore. Pulsa Locate al terminar; la salida suele quedar en android/app/release/app-release.apk.
 
-Abre **http://localhost:4200**. Mantén la terminal abierta mientras usas la app; Angular reconstruye los cambios durante el desarrollo.
+Copia el APK al teléfono, ábrelo desde Archivos y permite temporalmente la instalación para esa aplicación de origen. Para Google Play se suele generar AAB y entregar desde Play Console. La edición de código no actualiza una APK ya instalada; hace falta sincronizar y volver a generar el paquete.
 
-### macOS o Linux
+En equipos Windows con poca memoria, antes de sincronizar:
 
-```bash
-git clone https://github.com/Enrique2929/MyTexture.git
-cd MyTexture
-npm ci
-cp src/environments/environment.example.ts src/environments/environment.ts
-cp src/environments/environment.prod.example.ts src/environments/environment.prod.ts
-```
+    $env:NODE_OPTIONS="--max-old-space-size=4096"
+    npm run android:sync
 
-Configura las dos URL/claves públicas de Supabase como se indicó arriba y ejecuta `npm start`.
+Cierra programas pesados mientras compila. Esta entrega no genera el APK.
 
-### Archivos de entorno locales
+## Base de datos, buckets y Edge Functions
 
-`src/environments/environment.ts` y `environment.prod.ts` están excluidos de Git para no subir la configuración local. Las plantillas `.example.ts` sí se incluyen en el repositorio. Después de clonarlo, hay que copiarlas antes de compilar. No guardes en ellas una `service_role`, clave de Stripe ni clave de Gemini: Angular envía los valores de `environment` al navegador.
+La carpeta activa `supabase/` contiene **26 scripts SQL**. Aplica cada migración en el orden de [SUPABASE_SETUP.md](SUPABASE_SETUP.md); no las ejecutes alfabéticamente ni ejecutes el bundle además de los archivos individuales. El ZIP incluye las fuentes SQL, no registros, contraseñas, fotos almacenadas ni una copia PITR.
 
-## Conectar Supabase
+**Ejecutar SQL no basta para que otra persona tenga la app funcionando.** También debe crear su proyecto Supabase, configurar URL y clave pública en los archivos de entorno, Auth/SMTP y URLs permitidas, desplegar las Edge Functions necesarias, guardar secretos en Supabase, y conectar los proveedores que use. Después debe validar RLS, Storage, Realtime y los flujos con sus propias cuentas. El código está en el repositorio; el ZIP de respaldo es solo de esquema SQL.
 
-Para un clon nuevo, crea tu propio proyecto y sigue [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md). Ese documento explica el esquema, las migraciones SQL, autenticación por correo, Storage, Realtime y despliegue de funciones.
+`auth.users` pertenece a Supabase Auth y no se crea desde estas tablas. Las 26 tablas propias y **todos sus campos, tipos, claves y restricciones de columna** están en el inventario plegable. Los nombres y reglas se derivan del SQL activo; las políticas RLS y los RPC también pueden restringir quién escribe y qué flujo debe usarse.
 
-1. Copia la **Project URL** y la clave pública *publishable/anon* de tu proyecto a los dos archivos `environment*.ts` locales.
-2. En Supabase **SQL Editor**, aplica `supabase/schema.sql` y después las migraciones que indica el setup, respetando su orden. Son archivos SQL independientes; no uses `supabase db push` como sustituto de ese procedimiento.
-3. Para desplegar Edge Functions, instala/invoca Supabase CLI y vincúlalo a tu proyecto:
+> `PK` identifica la clave primaria; `FK` la relación; `obligatorio en SQL` significa `NOT NULL`. Un campo con `default` suele poder omitirse en el `INSERT`. La interfaz o una RPC aún puede exigir reglas adicionales. `auth.users` lo gestiona Supabase Auth; no está entre las 26 tablas propias.
 
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref TU_PROJECT_REF
-   ```
+<details>
+<summary>Identidad y acceso</summary>
 
-   Los comandos de despliegue deben usar el `TU_PROJECT_REF` de **tu** proyecto. Guarda las claves privadas como secretos de Supabase; no las pegues en `src/environments`.
-4. Si necesitas confirmación de correo, configura el proveedor de email y SMTP en Supabase. Sin SMTP adecuado, los códigos pueden no llegar a cuentas externas.
-5. Para habilitar el panel `/admin`, registra el UUID de la cuenta autorizada en `private.admin_members` siguiendo [`docs/ADMIN_REQUIREMENTS.md`](docs/ADMIN_REQUIREMENTS.md).
-6. Stripe y las funciones de IA son opcionales: requieren sus secretos y despliegues indicados en la guía correspondiente. No son necesarios para instalar Angular, pero esos flujos no estarán disponibles hasta configurarlos.
+### `private.admin_members`
+Lista privada de cuentas autorizadas para administrar MyTexture.
 
-> En los comandos de despliegue, reemplaza `TU_PROJECT_REF` por el identificador de tu proyecto Supabase antes de ejecutarlos.
+- `user_id`: `uuid` — PK; obligatorio en SQL; FK auth.users(id)
+- `granted_at`: `timestamptz` — obligatorio en SQL; default now()
+- `granted_by`: `uuid` — FK auth.users(id)
 
-## Comandos disponibles
+### `public.profiles`
+Perfil de la cuenta, rol de usuario, estado y datos básicos.
 
-| Comando | Descripción |
-| --- | --- |
-| `npm ci` | Instala las dependencias exactas desde `package-lock.json`. |
-| `npm start` | Arranca Angular en modo de desarrollo. |
-| `npm run build` | Genera la compilación de producción en `www/`. |
-| `npm run watch` | Reconstruye en modo desarrollo cuando cambian archivos. |
-| `npm run lint` | Ejecuta ESLint, revisión de tipos E2E y comprobación de formato. |
-| `npm run test:unit` | Ejecuta las pruebas unitarias con el runner configurado por Angular/Vitest. |
-| `npm run test:e2e` | Ejecuta los recorridos automatizados de Playwright. |
+- `account_status`: `text` — obligatorio en SQL; default 'active'; CHECK account_status in ('active','suspended','closed')
+- `suspended_until`: `timestamptz`
+- `dermatologist_status`: `text` — obligatorio en SQL; default 'pending'; CHECK dermatologist_status in ('pending','approved','rejected')
+- `age`: `smallint` — CHECK age is null or age between 13 and 120
+- `last_seen_at`: `timestamptz`
+- `id`: `uuid` — PK; obligatorio en SQL; FK auth.users(id)
+- `email`: `text`
+- `full_name`: `text` — obligatorio en SQL; default ''
+- `role`: `text` — obligatorio en SQL; default 'usuario'; CHECK role in ('usuario', 'dermatologo')
+- `gender`: `text` — obligatorio en SQL; default 'mujer'; CHECK gender in ('hombre', 'mujer')
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+- `avatar_path`: `text`
 
-Para las pruebas E2E instala primero los navegadores que usa Playwright:
+### `public.regular_user_signup_limits`
+Contadores de límite de registros; guarda un hash y no la IP en claro.
 
-```bash
-npx playwright install chrome msedge chromium firefox webkit
-```
+- `ip_hash`: `text` — PK; obligatorio en SQL; CHECK ip_hash ~ '^[0-9a-f]{64}$'
+- `window_started_at`: `timestamptz` — obligatorio en SQL
+- `attempts`: `integer` — obligatorio en SQL; CHECK attempts > 0
 
-La emulación de móvil comprueba el diseño adaptable; no reemplaza una comprobación en un teléfono Android real. Consulta [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) para perfiles, límites de rendimiento y navegadores objetivo.
+</details>
 
-## Rutas de la aplicación
 
-| Ruta | Acceso | Uso |
+<details>
+<summary>Cuidado personal</summary>
+
+### `public.routines`
+Rutinas personales, pasos, frecuencia y horario preferido.
+
+- `reminder_weekday`: `smallint` — CHECK reminder_weekday is null or reminder_weekday between 0 and 6
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `title`: `text` — obligatorio en SQL; CHECK char_length(title) between 2 and 100
+- `category`: `text` — obligatorio en SQL; default 'piel'; CHECK category in ('piel', 'cabello', 'mixta')
+- `steps`: `text` — obligatorio en SQL; default ''
+- `frequency`: `text` — obligatorio en SQL; default 'Diaria'
+- `reminder_time`: `time`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+- `image_path`: `text`
+- `daypart`: `text` — obligatorio en SQL; default 'Ambas'; CHECK daypart in ('Mañana', 'Noche', 'Ambas')
+
+### `public.routine_events`
+Eventos o recordatorios individuales de una rutina.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `routine_id`: `uuid` — FK public.routines(id)
+- `title`: `text` — obligatorio en SQL
+- `due_at`: `timestamptz` — obligatorio en SQL
+- `completed`: `boolean` — obligatorio en SQL; default false
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.products`
+Colección privada de productos guardados por una persona.
+
+- `catalog_image_url`: `text`
+- `usage_instructions`: `text` — obligatorio en SQL; default ''
+- `warnings`: `text` — obligatorio en SQL; default ''
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `name`: `text` — obligatorio en SQL
+- `brand`: `text` — obligatorio en SQL; default ''
+- `category`: `text` — obligatorio en SQL; default 'piel'; CHECK category in ('piel', 'cabello', 'mixta')
+- `notes`: `text` — obligatorio en SQL; default ''
+- `photo_path`: `text`
+- `ai_recommended`: `boolean` — obligatorio en SQL; default false
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.product_catalog`
+Catálogo compartido que administra la plataforma.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `slug`: `text` — obligatorio en SQL; único
+- `name`: `text` — obligatorio en SQL
+- `brand`: `text` — obligatorio en SQL; default 'MyTexture selección'
+- `category`: `text` — obligatorio en SQL; CHECK category in ('piel', 'cabello', 'mixta')
+- `characteristics`: `text[]` — obligatorio en SQL; default '{}'
+- `description`: `text` — obligatorio en SQL
+- `usage_instructions`: `text` — obligatorio en SQL
+- `warnings`: `text` — obligatorio en SQL
+- `image_url`: `text`
+- `active`: `boolean` — obligatorio en SQL; default true
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.progress_entries`
+Registros diarios de hábitos y evolución personal.
+
+- `water_glasses`: `smallint` — obligatorio en SQL; default 0; CHECK water_glasses between 0 and 20
+- `sunscreen_applied`: `boolean` — obligatorio en SQL; default false
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `skin_notes`: `text` — obligatorio en SQL; default ''
+- `hair_notes`: `text` — obligatorio en SQL; default ''
+- `skin_score`: `smallint` — CHECK skin_score is null or skin_score between 1 and 5
+- `hair_score`: `smallint` — CHECK hair_score is null or hair_score between 1 and 5
+- `photo_path`: `text`
+- `entry_date`: `date` — obligatorio en SQL; default current_date
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.skin_scans`
+Análisis visual consentido con referencia privada de la foto y resultado.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `scan_kind`: `text` — obligatorio en SQL; CHECK scan_kind in ('piel', 'cabello')
+- `photo_path`: `text` — obligatorio en SQL
+- `face_detected`: `boolean` — obligatorio en SQL; default false
+- `analysis_status`: `text` — obligatorio en SQL; default 'pendiente_api'; CHECK analysis_status in ('pendiente_api', 'completado', 'fallido')
+- `result`: `jsonb`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.ai_requests`
+Preguntas y respuestas de IA asociadas al usuario y a una conversación.
+
+- `conversation_id`: `uuid` — obligatorio en SQL; default gen_random_uuid()
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `prompt`: `text` — obligatorio en SQL
+- `response`: `text`
+- `status`: `text` — obligatorio en SQL; default 'pending'; CHECK status in ('pending', 'completed', 'failed')
+- `read_at`: `timestamptz`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+</details>
+
+
+<details>
+<summary>Profesionales y consultas</summary>
+
+### `public.doctor_profiles`
+Ficha pública/profesional, ubicación, tarifas y disponibilidad del dermatólogo.
+
+- `admin_approved`: `boolean` — obligatorio en SQL; default false
+- `location_label`: `text` — obligatorio en SQL; default ''
+- `location_address`: `text` — obligatorio en SQL; default ''
+- `payment_currency`: `text` — obligatorio en SQL; default 'DOP'
+- `payment_method`: `text`
+- `payment_instructions`: `text` — obligatorio en SQL; default ''
+- `id`: `uuid` — PK; obligatorio en SQL; FK auth.users(id)
+- `display_name`: `text` — obligatorio en SQL
+- `specialty`: `text` — obligatorio en SQL; default 'Dermatología clínica'
+- `bio`: `text` — obligatorio en SQL; default ''
+- `consultation_fee`: `numeric(10,2)` — CHECK consultation_fee is null or consultation_fee >= 0
+- `avatar_path`: `text`
+- `is_available`: `boolean` — obligatorio en SQL; default true
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.doctor_availability`
+Días y horas que un dermatólogo publica para reservar.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `weekday`: `smallint` — obligatorio en SQL; CHECK weekday between 0 and 6
+- `start_time`: `time` — obligatorio en SQL
+- `end_time`: `time` — obligatorio en SQL
+- `slot_minutes`: `smallint` — obligatorio en SQL; default 30; CHECK slot_minutes between 15 and 120
+- `active`: `boolean` — obligatorio en SQL; default true
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.appointments`
+Reservas, estado de la atención y datos de pago de cada cita.
+
+- `rejection_note`: `text`
+- `hidden_by_patient`: `boolean` — obligatorio en SQL; default false
+- `hidden_by_doctor`: `boolean` — obligatorio en SQL; default false
+- `payment_currency`: `text` — obligatorio en SQL; default 'DOP'
+- `payment_method`: `text`
+- `payment_instructions`: `text` — obligatorio en SQL; default ''
+- `requested_duration_minutes`: `smallint` — obligatorio en SQL; default 30; CHECK requested_duration_minutes between 15 and 180
+- `paid_at`: `timestamptz`
+- `refund_status`: `text` — obligatorio en SQL; default 'none'; CHECK refund_status in ('none', 'processing', 'pending', 'succeeded', 'failed')
+- `refunded_at`: `timestamptz`
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `dermatologist_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `appointment_date`: `date` — obligatorio en SQL
+- `appointment_time`: `time` — obligatorio en SQL
+- `reason`: `text` — obligatorio en SQL
+- `status`: `text` — obligatorio en SQL; default 'pendiente'; CHECK status in ('pendiente', 'confirmada', 'completada', 'cancelada', 'rechazada')
+- `payment_status`: `text` — obligatorio en SQL; default 'pendiente'; CHECK payment_status in ('pendiente', 'pagado', 'fallido', 'reembolsado')
+- `payment_reference`: `text`
+- `consultation_fee`: `numeric(10,2)`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.consultations`
+Solicitudes de contacto y conversaciones entre usuario y profesional.
+
+- `dermatologist_id`: `uuid` — FK public.doctor_profiles(id)
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `specialist`: `text` — obligatorio en SQL; default ''
+- `topic`: `text` — obligatorio en SQL
+- `message`: `text` — obligatorio en SQL
+- `status`: `text` — obligatorio en SQL; default 'solicitada'; CHECK status in ('solicitada', 'agendada', 'respondida', 'cancelada')
+- `scheduled_at`: `timestamptz`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.consultation_messages`
+Mensajes de una conversación aceptada entre paciente y dermatólogo.
+
+- `read_at`: `timestamptz`
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `consultation_id`: `uuid` — obligatorio en SQL; FK public.consultations(id)
+- `sender_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `body`: `text` — obligatorio en SQL; CHECK char_length(body) between 1 and 5000
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.consultation_reports`
+Denuncias sobre conversaciones, evidencia y respuestas profesionales.
+
+- `professional_response`: `text`
+- `responded_at`: `timestamptz`
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `consultation_id`: `uuid` — obligatorio en SQL; FK public.consultations(id)
+- `dermatologist_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `reporter_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `reason`: `text` — obligatorio en SQL; CHECK char_length(reason) between 3 and 120
+- `details`: `text` — obligatorio en SQL; CHECK char_length(details) between 10 and 2000
+- `status`: `text` — obligatorio en SQL; default 'pendiente'; CHECK status in ('pendiente', 'revisada', 'resuelta')
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `evidence_path`: `text`
+
+### `public.appointment_consultation_notes`
+Notas privadas de seguimiento asociadas a una cita.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `appointment_id`: `uuid` — obligatorio en SQL; FK public.appointments(id); único
+- `dermatologist_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `observations`: `text` — obligatorio en SQL; default ''
+- `recommendations`: `text` — obligatorio en SQL; default ''
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.doctor_reviews`
+Valoraciones vinculadas a citas completadas.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `appointment_id`: `uuid` — obligatorio en SQL; FK public.appointments(id); único
+- `dermatologist_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `patient_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `rating`: `smallint` — obligatorio en SQL; CHECK rating between 1 and 5
+- `comment`: `text` — CHECK comment is null or char_length(comment) <= 500
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.doctor_products`
+Productos que un dermatólogo comparte como recomendación.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `dermatologist_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `name`: `text` — obligatorio en SQL; CHECK char_length(name) between 2 and 120
+- `brand`: `text` — obligatorio en SQL; default ''; CHECK char_length(brand) <= 120
+- `category`: `text` — obligatorio en SQL; default 'piel'; CHECK category in ('piel', 'cabello', 'mixta')
+- `description`: `text` — obligatorio en SQL; default ''; CHECK char_length(description) <= 1200
+- `usage_instructions`: `text` — obligatorio en SQL; default ''; CHECK char_length(usage_instructions) <= 800
+- `warnings`: `text` — obligatorio en SQL; default ''; CHECK char_length(warnings) <= 800
+- `image_url`: `text` — CHECK image_url is null or char_length(image_url) <= 1000
+- `active`: `boolean` — obligatorio en SQL; default true
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+</details>
+
+
+<details>
+<summary>Administración y pagos</summary>
+
+### `public.appointment_notifications`
+Avisos de cambios de estado de una cita.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `appointment_id`: `uuid` — obligatorio en SQL; FK public.appointments(id)
+- `event_type`: `text` — obligatorio en SQL; CHECK event_type in ('confirmada', 'rechazada')
+- `rejection_note`: `text`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `read_at`: `timestamptz`
+
+### `public.appointment_refund_attempts`
+Historial de intentos de reembolso Stripe; función opcional y de pruebas.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `appointment_id`: `uuid` — obligatorio en SQL; FK public.appointments(id)
+- `requested_by`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `status`: `text` — obligatorio en SQL; CHECK status in ('processing', 'pending', 'succeeded', 'failed')
+- `stripe_refund_id`: `text` — único
+- `amount_cents`: `integer` — obligatorio en SQL; CHECK amount_cents > 0
+- `reason`: `text` — obligatorio en SQL; CHECK reason in ('requested_by_customer', 'duplicate', 'fraudulent')
+- `error_message`: `text`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.dermatologist_payouts`
+Seguimiento administrativo de importes debidos o pagados al profesional.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `appointment_id`: `uuid` — obligatorio en SQL; FK public.appointments(id); único
+- `dermatologist_id`: `uuid` — obligatorio en SQL; FK public.doctor_profiles(id)
+- `amount`: `numeric(10,2)` — obligatorio en SQL; CHECK amount >= 0
+- `currency`: `text` — obligatorio en SQL; default 'USD'; CHECK currency ~ '^[A-Z]{3}$'
+- `status`: `text` — obligatorio en SQL; default 'due'; CHECK status in ('due','paid','void')
+- `paid_at`: `timestamptz`
+- `payment_reference`: `text`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.admin_sanctions`
+Advertencias, suspensiones y decisiones de revisión de cuentas.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `admin_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `kind`: `text` — obligatorio en SQL; CHECK kind in ('warning','suspension','account_removal')
+- `reason`: `text` — obligatorio en SQL; CHECK char_length(reason) between 3 and 1200
+- `starts_at`: `timestamptz` — obligatorio en SQL; default now()
+- `ends_at`: `timestamptz`
+- `appeal_status`: `text` — obligatorio en SQL; default 'none'; CHECK appeal_status in ('none','pending','accepted','rejected')
+- `appeal_text`: `text`
+- `appeal_decided_at`: `timestamptz`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.admin_notifications`
+Avisos persistentes asociados a una cuenta.
+
+- `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
+- `user_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `title`: `text` — obligatorio en SQL
+- `body`: `text` — obligatorio en SQL
+- `related_id`: `uuid`
+- `read_at`: `timestamptz`
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.admin_audit_log`
+Registro de acciones administrativas para trazabilidad.
+
+- `id`: `bigint` — PK; obligatorio en SQL
+- `admin_id`: `uuid` — obligatorio en SQL; FK auth.users(id)
+- `action`: `text` — obligatorio en SQL
+- `entity_type`: `text` — obligatorio en SQL
+- `entity_id`: `text`
+- `details`: `jsonb` — obligatorio en SQL; default '{}'::jsonb
+- `created_at`: `timestamptz` — obligatorio en SQL; default now()
+
+### `public.admin_retention_policies`
+Reglas administrativas de conservación de datos.
+
+- `data_category`: `text` — PK; obligatorio en SQL
+- `retention_days`: `integer`
+- `deletion_method`: `text` — obligatorio en SQL
+- `enabled`: `boolean` — obligatorio en SQL; default true
+- `updated_by`: `uuid` — FK auth.users(id)
+- `updated_at`: `timestamptz` — obligatorio en SQL; default now()
+
+</details>
+
+
+### Buckets de Storage
+
+| Bucket | Visibilidad | Contenido/reglas |
 | --- | --- | --- |
-| `/` y `/home` | Público | Inicio y descripción de MyTexture. |
-| `/choose` | Público | Selección del tipo de cuenta. |
-| `/register` | Público | Registro de una cuenta. |
-| `/login` | Público | Inicio de sesión. |
-| `/reset-password` | Público | Recuperación de contraseña. |
-| `/dashboard` | Sesión iniciada | Área de usuario o dermatólogo según el rol. |
-| `/admin` | Admin autorizado | Herramientas de administración. |
-| `/revision-sanciones` | Sesión iniciada | Avisos y solicitud de revisión de medidas. |
+| `mytexture-private` | Privado | Fotos personales, análisis, evidencias y rutas de perfil. Límite configurado: 5 MB; JPG, PNG y WebP. RLS limita acceso a la cuenta y a relaciones autorizadas; la foto profesional publicada tiene una política de lectura específica. |
+| `mytexture-product-images` | Público | Imágenes de productos recomendados por dermatólogos. Límite 5 MB; lectura pública; escritura/edición/borrado solo para dermatólogos en su propia carpeta. |
 
-Las páginas principales se cargan bajo demanda. Las rutas protegidas usan guardas en Angular y las operaciones de datos deben respetar RLS y permisos del servidor.
+### Edge Functions versionadas
 
-## Seguridad y uso responsable
-
-- Usa únicamente la clave pública *publishable/anon* en Angular. Nunca publiques `service_role`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`, SMTP u otros secretos.
-- Configura credenciales privadas en **Supabase → Edge Functions → Secrets**. No las subas a GitHub ni las compartas en capturas o mensajes.
-- Mantén activas las políticas RLS y aplica las migraciones en el orden documentado. No concedas permisos de administración editando solamente el cliente.
-- El análisis visual y las respuestas de IA son experimentales e informativas. No diagnostican, no prescriben tratamientos y no sustituyen una valoración dermatológica.
-- Las fotos se envían a proveedores externos solo en los flujos que requieren análisis y tras mostrar el consentimiento correspondiente. Revisa los ajustes y condiciones de cada proveedor antes de usar datos reales.
-- Stripe está configurado para **modo de prueba**. El checkout actual requiere USD; no procesa cargos ni reembolsos reales.
-- Revisa [`docs/DATA_RETENTION.md`](docs/DATA_RETENTION.md) antes de publicar. El plan de Supabase controla las copias de seguridad y su restauración.
-
-## Solución de problemas
-
-| Síntoma | Qué revisar |
+| Función | Para qué sirve |
 | --- | --- |
-| `npm ci` informa una versión de Node no compatible | Instala Node 22.22.3 o una versión admitida por Angular CLI 22.2.4 y vuelve a ejecutar `npm ci`. |
-| Error de módulo al importar `src/environments/environment` | Crea los archivos locales copiando las dos plantillas `.example.ts`. |
-| La app abre, pero inicio de sesión o datos fallan | Comprueba URL y clave pública Supabase en ambos archivos, que el proyecto esté activo y que se hayan aplicado las migraciones. Reinicia `npm start` tras cambiar la configuración. |
-| No llega el código de confirmación por email | Revisa Confirm email, la plantilla con `{{ .Token }}` y la configuración SMTP del proyecto Supabase. |
-| El usuario no puede abrir `/admin` | Registra su UUID en `private.admin_members` y confirma que se aplicó la migración administrativa. |
-| El chat o los cambios en tiempo real no se actualizan | Verifica las migraciones de chat, la publicación Realtime y las políticas RLS descritas en `SUPABASE_SETUP.md`. |
-| El asistente o análisis visual no responde | Despliega las Edge Functions necesarias y configura sus secretos en Supabase. Comprueba cuotas y disponibilidad del proveedor. |
-| El checkout de tarjeta no aparece | Configura Stripe Sandbox, USD, secretos de prueba y webhook según [`supabase/STRIPE_TEST_SETUP.md`](supabase/STRIPE_TEST_SETUP.md). |
-| Playwright no encuentra un navegador | Ejecuta `npx playwright install chrome msedge chromium firefox webkit`. |
+| `register-regular-user` | Registro de usuario normal con límite por IP hasheada y creación de cuenta en el servidor. |
+| `mytexture-assistant` | Asistente Gemini de texto/imagen; valida sesión y guarda la conversación. Requiere `GEMINI_API_KEY`. |
+| `rapid-responder` | Análisis experimental de piel con el Space `Pro-Coder/skin_ai`; requiere sesión y consentimiento de foto. |
+| `create-stripe-checkout` | Crea Checkout de Stripe para cita en modo de prueba; tarjeta configurada en USD. |
+| `verify-stripe-payment` | Verifica la sesión de pago con Stripe y confirma el estado de la cita. |
+| `stripe-webhook` | Valida firma del webhook y sincroniza eventos de pago. |
+| `refund-appointment` | Reembolso total de una cita pagada con tarjeta, solo Sandbox y cuentas autorizadas; alcance opcional. |
 
-## Documentación adicional
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`/`SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SERVICE_ROLE_KEY` se configuran o proveen en el entorno de funciones según Supabase. Añade `STRIPE_SECRET_KEY` de prueba y `STRIPE_WEBHOOK_SECRET` para pagos, `GEMINI_API_KEY` para el asistente, y `APP_URL` para enlaces/cors. `GEMINI_MODEL` y `MYTEXTURE_AI_SYSTEM_PROMPT` son opcionales; `STRIPE_REFUND_ADMIN_USER_IDS` se usa solo con la función opcional de reembolsos. **Nunca pongas claves secretas en Angular, el README o GitHub.** Consulta [SUPABASE_SETUP.md](SUPABASE_SETUP.md) y [supabase/STRIPE_TEST_SETUP.md](supabase/STRIPE_TEST_SETUP.md).
 
-- [Manual de usuario](docs/MANUAL_USUARIO.md)
-- [Configuración, esquema y despliegues de Supabase](SUPABASE_SETUP.md)
-- [Requisitos del panel administrativo](docs/ADMIN_REQUIREMENTS.md)
-- [Política de conservación de datos](docs/DATA_RETENTION.md)
-- [Compatibilidad y rendimiento](docs/COMPATIBILITY.md)
-- [Configuración de Stripe de prueba](supabase/STRIPE_TEST_SETUP.md)
+Para leer todos los campos en forma independiente, abre [docs/DICCIONARIO_DATOS.md](docs/DICCIONARIO_DATOS.md). El [diagrama lógico](docs/DIAGRAMA_BASE_DATOS.md) y el [PDF](output/pdf/MyTexture_Diagrama_Base_Datos.pdf) ilustran las relaciones; el [ZIP](output/backup/MyTexture_Supabase_SQL_Backup_2026-12-09.zip) conserva los SQL fuente.
 
-## Contribuciones
+## Guías
 
-1. Crea una rama para tu cambio.
-2. Explica el comportamiento que agregas y si necesita una migración o un secreto nuevo.
-3. Incluye capturas cuando cambie la interfaz y no incluyas datos personales reales.
-4. Ejecuta los comandos de revisión que correspondan antes de abrir una solicitud de cambios.
+- [Manual de usuario Markdown](docs/MANUAL_USUARIO.md)
+- [Manual de usuario PDF](output/pdf/MyTexture_Manual_Usuario_Completo.pdf)
+- [Manual técnico](docs/MANUAL_TECNICO.md)
+- [Manual técnico PDF](output/pdf/MyTexture_Manual_Tecnico_Completo.pdf)
+- [Informe R01–R62 actualizado](output/pdf/MyTexture_Manual_R01-R62_Capturas_100.pdf)
+- [Diccionario completo: 26 tablas y 242 campos](docs/DICCIONARIO_DATOS.md)
+- [Diagrama de base de datos PDF](output/pdf/MyTexture_Diagrama_Base_Datos.pdf)
+- [Configuración de Supabase](SUPABASE_SETUP.md)
+- [Requisitos del panel admin](docs/ADMIN_REQUIREMENTS.md)
+- [Compatibilidad](docs/COMPATIBILITY.md)
+- [Prueba de Stripe](supabase/STRIPE_TEST_SETUP.md)
+- [Presentación PowerPoint](output/presentation/MyTexture_Presentacion_Proyecto.pptx)
+- [Respaldo SQL ZIP](output/backup/MyTexture_Supabase_SQL_Backup_2026-12-09.zip)
 
-## Licencia
+## Comandos
 
-Este repositorio no incluye una licencia de distribución. Consulta con las personas responsables del proyecto antes de reutilizar o publicar el código.
+| Comando | Uso |
+| --- | --- |
+| npm ci | Instala dependencias del lockfile. |
+| npm start | Servidor local. |
+| npm run build | Compila recursos en www. |
+| npm run android:sync | Compila y sincroniza con Capacitor. |
+| npm run android:open | Abre Android Studio. |
+| npm run lint | ESLint, tipos E2E y formato. |
+| npm run test:unit | Pruebas unitarias configuradas. |
+| npm run test:e2e | Recorridos Playwright configurados. |
+
+## Rutas
+
+| Ruta | Función |
+| --- | --- |
+| /home | Inicio público. |
+| /choose | Selección de rol. |
+| /register | Registro. |
+| /login | Inicio de sesión de usuario, dermatólogo o admin. |
+| /dashboard | Panel autenticado. |
+| /admin | Panel para cuentas admin autorizadas. |
+| /revision-sanciones | Consulta o apelación de medidas. |
+| /reset-password | Recuperación de contraseña. |
+
+## Seguridad
+
+Las claves privadas deben estar en Supabase Edge Functions Secrets. La clave pública del cliente requiere RLS. Las fotos se envían a proveedores solo con consentimiento. La IA y los análisis no ofrecen diagnóstico médico. No publiques archivos de entorno, keystores, tokens, contraseñas ni datos reales de prueba.
+
