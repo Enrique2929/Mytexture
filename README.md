@@ -1,11 +1,29 @@
-# MyTexture
-
 <div align="center">
-  <img src="src/assets/mytexture-logo-full.webp" alt="Logotipo de MyTexture" width="240" />
+  <img src="src/assets/mytexture-logo-full.webp" alt="Logotipo oficial de MyTexture" width="210" />
   <h1>MyTexture</h1>
-  <p><strong>Cuidado de piel y cabello con seguimiento y conexión con dermatólogos.</strong></p>
-  <p><strong>Equipo:</strong> Enrique Ogando y Jeremy Enmanuel</p>
+  <p><strong>Bienestar de piel y cabello, seguimiento personal y conexión con dermatólogos.</strong></p>
+  <p><strong>Creador:</strong> Enrique Ogando &nbsp; · &nbsp; <strong>Colaborador:</strong> Jeremy Enmanuel</p>
 </div>
+
+<details open>
+<summary><strong>🧭 Menú de navegación</strong></summary>
+<p align="center">
+  <a href="#sobre-mytexture">Sobre MyTexture</a> ·
+  <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#tecnologias">Tecnologías</a> ·
+  <a href="#estructura-del-proyecto">Estructura</a> ·
+  <a href="#clonar-y-ejecutar">Clonar y ejecutar</a> ·
+  <a href="#configurar-supabase">Supabase</a> ·
+  <a href="#base-de-datos">Base de datos</a> ·
+  <a href="#storage-y-archivos">Storage</a> ·
+  <a href="#edge-functions">Edge Functions</a> ·
+  <a href="#android">Android</a> ·
+  <a href="#seguridad-y-privacidad">Seguridad</a> ·
+  <a href="#manual-de-usuario">Manual de usuario</a>
+</p>
+</details>
+
+> GitHub permite que este menú se despliegue y que sus enlaces salten a cada sección. La vista de README no permite ejecutar animaciones CSS o JavaScript personalizadas.
 
 ## Objetivo
 
@@ -13,71 +31,153 @@ MyTexture reúne herramientas para organizar el cuidado personal, registrar háb
 
 La app ayuda a resolver el seguimiento desordenado de rutinas, la falta de un historial personal, la dificultad de encontrar profesionales y la pérdida de contexto entre citas, chats y recomendaciones. La orientación de IA y el análisis visual son informativos; no diagnostican ni reemplazan una consulta.
 
-## Estado del proyecto
+## Sobre MyTexture
 
-**100% del alcance obligatorio acordado está implementado en el repositorio.** El porcentaje expresa el alcance funcional del código, no una certificación de producción ni la configuración de servicios remotos.
+**El repositorio reúne el 100% del alcance acordado para el proyecto.** Esto describe las funciones incluidas en el código; el despliegue todavía necesita la configuración del proyecto Supabase, los proveedores externos y las credenciales propias del equipo.
 
-- R59 se registra como completo según el acuerdo del equipo. Los respaldos automáticos de Supabase dependen del plan contratado y se configuran en su panel.
-- R15, asistente por voz, queda opcional.
-- R44, reembolsos de Stripe, queda opcional y limitado a pruebas.
-- R62, borrado integral de cuenta y archivos, queda opcional; el SQL está guardado en el proyecto.
-- La APK nueva se generará desde Android Studio cuando el equipo termine los requisitos. Esta entrega no genera una APK.
+La aplicación se desarrolla como una app web adaptable y puede empaquetarse para Android con Capacitor. La APK se genera en Android Studio al preparar una versión para instalar o compartir.
 
-## Áreas por rol
+## Funcionalidades
 
-**Usuario:** Inicio, asistente de texto, análisis visual con consentimiento, historial privado, rutinas, recordatorios, progreso, productos, directorio de dermatólogos, citas, solicitudes, chat y avisos.
+### Usuario
 
-**Dermatólogo:** Perfil, tarifas, horarios, agenda, solicitudes, pagos asociados a citas, chat aceptado, recomendaciones de productos, notas de seguimiento y respuesta a denuncias.
+Inicio, asistente de texto, análisis visual con consentimiento, historial privado, rutinas y recordatorios, progreso, productos, directorio de dermatólogos, citas, solicitudes, chat, avisos y perfil.
 
-**Administrador:** Resumen, denuncias, pagos a profesionales, cuentas, sanciones, aprobación de profesionales, catálogo, apelaciones, supervisión IA, auditoría y políticas de conservación.
+### Dermatólogo
 
-El acceso admin requiere una cuenta agregada a private.admin_members en Supabase, contraseña válida y un código OTP enviado al email. Seleccionar el rol Admin no concede permisos por sí solo.
+Perfil profesional, especialidad, tarifas, horarios, agenda, solicitudes, pagos asociados a citas, chat aceptado, recomendaciones de productos, notas de seguimiento y respuestas a denuncias.
 
-## Tecnologías y APIs
+### Administrador
 
-| Tecnología | Uso |
-| --- | --- |
-| Angular 22.2, TypeScript 6 | Interfaz, rutas, formularios y servicios. |
-| Ionic 9 | Componentes de interfaz adaptable. |
-| Capacitor 8 y Android Studio | Contenedor nativo Android. |
-| Supabase Auth, PostgreSQL, RLS | Cuentas, datos y permisos por usuario/rol. |
-| Supabase Storage y Realtime | Imágenes y actualización de chats, citas y avisos. |
-| Supabase Edge Functions con Deno | Operaciones protegidas por secretos de servidor. |
-| Gemini | Asistente de texto y explicación visual cuando se configura. |
-| Hugging Face Space Pro-Coder/skin_ai | Clasificación experimental de imágenes de piel. |
-| MediaPipe Tasks Vision | Detección local de rostro para ayudar al encuadre. |
-| Stripe Checkout | Pagos de prueba, no cobros reales. |
-| OpenStreetMap | Enlaces de ubicación del directorio. |
-| Vitest, Playwright, ESLint y Prettier | Herramientas disponibles de calidad y pruebas. |
+Resumen de actividad, denuncias, pagos a profesionales, cuentas, sanciones, aprobación de profesionales, catálogo, revisiones, supervisión de IA, auditoría y políticas de conservación.
 
-Las versiones efectivas están en package.json y en [Manual técnico](docs/MANUAL_TECNICO.md).
+La cuenta administrativa se autoriza desde Supabase en `private.admin_members`. El acceso requiere credenciales válidas, un código OTP enviado al correo y una nueva comprobación de autorización en el servidor. Elegir el rol “Admin” no concede privilegios.
+
+## Tecnologías
+
+<p align="center">
+  <a href="https://angular.dev"><img alt="Angular" src="https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white"></a>
+  <a href="https://www.typescriptlang.org"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white"></a>
+  <a href="https://ionicframework.com"><img alt="Ionic" src="https://img.shields.io/badge/Ionic-3880FF?style=for-the-badge&logo=ionic&logoColor=white"></a>
+  <a href="https://capacitorjs.com"><img alt="Capacitor" src="https://img.shields.io/badge/Capacitor-119EFF?style=for-the-badge&logo=capacitor&logoColor=white"></a>
+  <a href="https://supabase.com"><img alt="Supabase" src="https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white"></a>
+  <a href="https://deno.com"><img alt="Deno" src="https://img.shields.io/badge/Deno-000000?style=for-the-badge&logo=deno&logoColor=white"></a>
+  <a href="https://ai.google.dev/gemini-api"><img alt="Gemini" src="https://img.shields.io/badge/Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white"></a>
+  <a href="https://huggingface.co"><img alt="Hugging Face" src="https://img.shields.io/badge/Hugging%20Face-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black"></a>
+  <a href="https://ai.google.dev/edge/mediapipe/solutions/vision"><img alt="MediaPipe" src="https://img.shields.io/badge/MediaPipe-0097A7?style=for-the-badge&logo=mediapipe&logoColor=white"></a>
+  <a href="https://stripe.com"><img alt="Stripe" src="https://img.shields.io/badge/Stripe-635BFF?style=for-the-badge&logo=stripe&logoColor=white"></a>
+  <a href="https://www.openstreetmap.org"><img alt="OpenStreetMap" src="https://img.shields.io/badge/OpenStreetMap-7EBC6F?style=for-the-badge&logo=openstreetmap&logoColor=white"></a>
+  <a href="https://developer.android.com/studio"><img alt="Android Studio" src="https://img.shields.io/badge/Android%20Studio-3DDC84?style=for-the-badge&logo=androidstudio&logoColor=white"></a>
+  <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white"></a>
+  <a href="https://www.postgresql.org"><img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white"></a>
+  <a href="https://rxjs.dev"><img alt="RxJS" src="https://img.shields.io/badge/RxJS-B7178C?style=for-the-badge&logo=reactivex&logoColor=white"></a>
+  <a href="https://vitest.dev"><img alt="Vitest" src="https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white"></a>
+  <a href="https://playwright.dev"><img alt="Playwright" src="https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white"></a>
+  <a href="https://eslint.org"><img alt="ESLint" src="https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white"></a>
+  <a href="https://prettier.io"><img alt="Prettier" src="https://img.shields.io/badge/Prettier-F7B93E?style=for-the-badge&logo=prettier&logoColor=black"></a>
+</p>
+
+| Tecnología | Versión o servicio | Uso en el proyecto |
+| --- | --- | --- |
+| Angular | 22.2.x | Componentes, páginas, rutas, formularios y servicios. |
+| TypeScript | 6.0.x | Lenguaje principal del cliente. |
+| Ionic Angular | 9.0.x | Componentes adaptables para web y móvil. |
+| Capacitor | 8.6.x | Empaquetado y puente nativo Android. |
+| Supabase | Auth, PostgreSQL, RLS, Storage y Realtime | Autenticación, datos, permisos, fotos y eventos. |
+| Deno Edge Runtime | Edge Functions | Operaciones de servidor y uso seguro de secretos. |
+| Gemini | API generativa | Asistente informativo de texto e imagen. |
+| Hugging Face | Space `Pro-Coder/skin_ai` | Estimación visual experimental de piel. |
+| MediaPipe Tasks Vision | 1.2.x | Detección local de rostro para ayudar al encuadre. |
+| Stripe Checkout | Sandbox | Flujo de pago con tarjeta en modo de prueba. |
+| OpenStreetMap | Enlaces de mapa | Ubicación de profesionales. |
+| Vitest, Playwright, ESLint, Prettier | Herramientas de desarrollo | Pruebas y estilo de código disponibles en el repositorio. |
+
+Las versiones instaladas se fijan en `package-lock.json`; las versiones declaradas y los comandos se encuentran en `package.json`.
+
+## Arquitectura general
+
+```mermaid
+flowchart LR
+  U[Usuario] --> UI[Angular + Ionic]
+  D[Dermatólogo] --> UI
+  A[Administrador autorizado] --> UI
+  UI --> CAP[Capacitor / Android]
+  UI --> AUTH[Supabase Auth]
+  UI --> DB[(PostgreSQL + RLS)]
+  UI --> ST[Supabase Storage]
+  UI --> RT[Supabase Realtime]
+  UI --> EF[Edge Functions]
+  EF --> AI[Gemini / Hugging Face]
+  EF --> PAY[Stripe Sandbox]
+```
+
+## Estructura del proyecto
+
+```text
+MyTexture/
+├── src/                         # App Angular/Ionic, rutas, estilos y recursos visuales
+│   ├── app/                     # Pantallas y servicios por rol
+│   ├── assets/                  # Logotipo MyTexture e imágenes de la app
+│   └── environments/            # Plantillas de configuración Supabase
+├── supabase/
+│   ├── functions/               # Edge Functions Deno
+│   └── *.sql                    # Esquema, políticas y migraciones PostgreSQL
+├── android/                     # Proyecto nativo generado y mantenido por Capacitor
+├── public/                      # Recursos públicos y cabeceras de despliegue
+├── output/pdf/                  # Manual de usuario ilustrado
+├── capacitor.config.ts          # Identificador y nombre de app móvil
+├── package.json                 # Scripts y dependencias
+└── README.md                    # Esta guía
+```
 
 ## Requisitos previos
 
-- Node.js compatible con Angular CLI 22.2.4. El equipo usó Node v24.15.0; revisa el campo engines de @angular/cli instalado antes de cambiar la versión.
-- npm y Git.
+- Git.
+- Node.js `^22.22.3`, `^24.15.0` o `>=26.0.0`, según el rango configurado por Angular CLI en este proyecto.
+- npm `8+`.
 - Un proyecto Supabase para activar los flujos conectados.
-- Para Android: Android Studio, JDK 21 y Android SDK Platform 37 para compileSdk; la app tiene target SDK 36 y min SDK 24.
+- Para Android: Android Studio, JDK 21 y Android SDK Platform 37. La app usa `targetSdk 36` y `minSdk 24`.
 
-## Instalar y ejecutar
+## Clonar y ejecutar
 
-En PowerShell:
+```powershell
+git clone https://github.com/Enrique2929/MyTexture.git
+Set-Location MyTexture
+npm ci
+```
 
-    git clone https://github.com/Enrique2929/MyTexture.git
-    Set-Location MyTexture
-    npm ci
-    Copy-Item src/environments/environment.example.ts src/environments/environment.ts
-    Copy-Item src/environments/environment.prod.example.ts src/environments/environment.prod.ts
+### Crear los archivos de entorno
 
-Edita los dos archivos de entorno y asigna la URL Supabase y la clave pública anon/publishable. No guardes service_role ni claves privadas en Angular.
+Las plantillas están en `src/environments/`. Copia cada una y configura únicamente la URL y la clave pública de tu propio proyecto Supabase:
 
-Aplica las migraciones indicadas en [SUPABASE_SETUP.md](SUPABASE_SETUP.md) y ejecuta:
+```powershell
+Copy-Item src/environments/environment.example.ts src/environments/environment.ts
+Copy-Item src/environments/environment.prod.example.ts src/environments/environment.prod.ts
+```
 
-    npm start
+Edita los dos archivos y asigna `supabaseUrl` y `supabaseAnonKey` (clave `anon` o `publishable`). No pongas `service_role`, claves de Gemini ni claves privadas de Stripe en Angular.
 
-Abre http://localhost:4200. La compilación de producción se escribe en www.
+Inicia la app web:
 
-## Android y APK
+```powershell
+npm start
+```
+
+Abre `http://localhost:4200`. Para compilar la versión web optimizada, usa `npm run build`; los recursos de Capacitor se generan en `www/`.
+
+### Comandos disponibles
+
+| Comando | Acción |
+| --- | --- |
+| `npm start` | Inicia Angular en modo desarrollo. |
+| `npm run build` | Compila el cliente web. |
+| `npm run android:sync` | Compila la web y sincroniza los recursos Android con Capacitor. |
+| `npm run android:open` | Abre el proyecto nativo en Android Studio. |
+| `npm run lint` | Ejecuta ESLint, el chequeo configurado para E2E y Prettier en modo revisión. |
+| `npm run test:unit` | Ejecuta las pruebas unitarias configuradas. |
+| `npm run test:e2e` | Ejecuta los recorridos Playwright configurados. |
+
+## Android
 
 Cuando los cambios estén listos:
 
@@ -94,15 +194,54 @@ En equipos Windows con poca memoria, antes de sincronizar:
     $env:NODE_OPTIONS="--max-old-space-size=4096"
     npm run android:sync
 
-Cierra programas pesados mientras compila. Esta entrega no genera el APK.
+Cierra programas pesados mientras compila. Este repositorio contiene el proyecto Android y los recursos sincronizados; la APK se debe generar en Android Studio.
 
-## Base de datos, buckets y Edge Functions
+## Configurar Supabase
 
-La carpeta activa `supabase/` contiene **26 scripts SQL**. Aplica cada migración en el orden de [SUPABASE_SETUP.md](SUPABASE_SETUP.md); no las ejecutes alfabéticamente ni ejecutes el bundle además de los archivos individuales. El ZIP incluye las fuentes SQL, no registros, contraseñas, fotos almacenadas ni una copia PITR.
+1. Crea un proyecto Supabase y copia su **Project URL** y **publishable/anon key** a los dos archivos de entorno.
+2. En el **SQL Editor** del nuevo proyecto, aplica los scripts de la lista en el orden indicado. No los ejecutes alfabéticamente. Si una consulta da error, detente y resuelve el error antes de ejecutar la siguiente.
+3. En **Authentication → URL Configuration**, añade la URL local `http://localhost:4200` y las URL reales de publicación.
+4. En **Authentication → Sign In / Providers → Email**, habilita la confirmación por correo. En las plantillas de confirmación y Magic Link usa `{{ .Token }}` para enviar un código OTP.
+5. Configura SMTP para que Supabase pueda enviar códigos a las cuentas de correo de los usuarios. Configura límites de envío razonables y conserva las claves SMTP solo en Supabase.
+6. Despliega las Edge Functions y guarda las claves de Gemini y Stripe como secretos del proyecto, nunca dentro del código Angular.
+7. Crea y verifica cuentas de prueba para usuario, dermatólogo y administrador; valida sus permisos antes de publicar.
 
-**Ejecutar SQL no basta para que otra persona tenga la app funcionando.** También debe crear su proyecto Supabase, configurar URL y clave pública en los archivos de entorno, Auth/SMTP y URLs permitidas, desplegar las Edge Functions necesarias, guardar secretos en Supabase, y conectar los proveedores que use. Después debe validar RLS, Storage, Realtime y los flujos con sus propias cuentas. El código está en el repositorio; el ZIP de respaldo es solo de esquema SQL.
+<details>
+<summary>Orden de las migraciones SQL del proyecto</summary>
 
-`auth.users` pertenece a Supabase Auth y no se crea desde estas tablas. Las 26 tablas propias y **todos sus campos, tipos, claves y restricciones de columna** están en el inventario plegable. Los nombres y reglas se derivan del SQL activo; las políticas RLS y los RPC también pueden restringir quién escribe y qué flujo debe usarse.
+1. `schema.sql`
+2. `regular-user-signup-rate-limit.sql`
+3. `dermatologist-chat.sql`
+4. `dermatologist-dashboard.sql`
+5. `appointments-ratings.sql`
+6. `progress-scheduling-chat.sql`
+7. `chat-enhancements.sql`
+8. `consultation-report-replies.sql`
+9. `dermatologist-avatars.sql`
+10. `profile-products-reports-notifications.sql`
+11. `dermatologist-chat-reports.sql`
+12. `requirements-r27-r35.sql`
+13. `payment-profile-manual.sql`
+14. `doctor-patient-photos.sql`
+15. `skin-scans.sql`
+16. `doctor-products.sql`
+17. `stripe-payment-before-acceptance.sql`
+18. `requirements-r38-r62.sql`
+19. `doctor-payments-booking-lock.sql`
+20. `admin-requirements-r43-r62.sql`
+21. `requirements-r38-r42-r49-r53-completion.sql`
+22. `catalog-product-images.sql`
+23. `doctor-product-images.sql`
+24. `realtime.sql`
+25. `admin-inspection-realtime.sql`
+
+</details>
+
+**Ejecutar el SQL no basta para iniciar la aplicación completa.** Cada equipo necesita su propio proyecto Supabase, variables de entorno, SMTP, URLs permitidas, funciones desplegadas, secretos de los proveedores y políticas RLS/Storage/Realtime vigentes. El código fuente no incluye cuentas ni datos reales de Supabase.
+
+## Base de datos
+
+El repositorio contiene **26 tablas propias y 242 campos** derivados del SQL versionado. La tabla de autenticación `auth.users` es administrada por Supabase y se referencia desde varias tablas, pero no forma parte de esas 26. El inventario que sigue muestra cada campo, tipo SQL, clave, nulabilidad, valor por defecto y las restricciones expresadas en el DDL.
 
 > `PK` identifica la clave primaria; `FK` la relación; `obligatorio en SQL` significa `NOT NULL`. Un campo con `default` suele poder omitirse en el `INSERT`. La interfaz o una RPC aún puede exigir reglas adicionales. `auth.users` lo gestiona Supabase Auth; no está entre las 26 tablas propias.
 
@@ -399,7 +538,7 @@ Avisos de cambios de estado de una cita.
 - `read_at`: `timestamptz`
 
 ### `public.appointment_refund_attempts`
-Historial de intentos de reembolso Stripe; función opcional y de pruebas.
+Historial de intentos de reembolso Stripe para citas pagadas con tarjeta.
 
 - `id`: `uuid` — PK; obligatorio en SQL; default gen_random_uuid()
 - `appointment_id`: `uuid` — obligatorio en SQL; FK public.appointments(id)
@@ -476,14 +615,14 @@ Reglas administrativas de conservación de datos.
 </details>
 
 
-### Buckets de Storage
+## Storage y archivos
 
 | Bucket | Visibilidad | Contenido/reglas |
 | --- | --- | --- |
 | `mytexture-private` | Privado | Fotos personales, análisis, evidencias y rutas de perfil. Límite configurado: 5 MB; JPG, PNG y WebP. RLS limita acceso a la cuenta y a relaciones autorizadas; la foto profesional publicada tiene una política de lectura específica. |
 | `mytexture-product-images` | Público | Imágenes de productos recomendados por dermatólogos. Límite 5 MB; lectura pública; escritura/edición/borrado solo para dermatólogos en su propia carpeta. |
 
-### Edge Functions versionadas
+## Edge Functions
 
 | Función | Para qué sirve |
 | --- | --- |
@@ -493,55 +632,95 @@ Reglas administrativas de conservación de datos.
 | `create-stripe-checkout` | Crea Checkout de Stripe para cita en modo de prueba; tarjeta configurada en USD. |
 | `verify-stripe-payment` | Verifica la sesión de pago con Stripe y confirma el estado de la cita. |
 | `stripe-webhook` | Valida firma del webhook y sincroniza eventos de pago. |
-| `refund-appointment` | Reembolso total de una cita pagada con tarjeta, solo Sandbox y cuentas autorizadas; alcance opcional. |
+| `refund-appointment` | Procesa solicitudes de reembolso total de tarjeta pagada en Sandbox para cuentas administrativas autorizadas. |
 
-`SUPABASE_URL`, `SUPABASE_ANON_KEY`/`SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SERVICE_ROLE_KEY` se configuran o proveen en el entorno de funciones según Supabase. Añade `STRIPE_SECRET_KEY` de prueba y `STRIPE_WEBHOOK_SECRET` para pagos, `GEMINI_API_KEY` para el asistente, y `APP_URL` para enlaces/cors. `GEMINI_MODEL` y `MYTEXTURE_AI_SYSTEM_PROMPT` son opcionales; `STRIPE_REFUND_ADMIN_USER_IDS` se usa solo con la función opcional de reembolsos. **Nunca pongas claves secretas en Angular, el README o GitHub.** Consulta [SUPABASE_SETUP.md](SUPABASE_SETUP.md) y [supabase/STRIPE_TEST_SETUP.md](supabase/STRIPE_TEST_SETUP.md).
+### Desplegar las funciones
 
-Para leer todos los campos en forma independiente, abre [docs/DICCIONARIO_DATOS.md](docs/DICCIONARIO_DATOS.md). El [diagrama lógico](docs/DIAGRAMA_BASE_DATOS.md) y el [PDF](output/pdf/MyTexture_Diagrama_Base_Datos.pdf) ilustran las relaciones; el [ZIP](output/backup/MyTexture_Supabase_SQL_Backup_2026-12-09.zip) conserva los SQL fuente.
+Desde la raíz del proyecto, inicia sesión en Supabase CLI y enlaza el proyecto:
 
-## Guías
+```powershell
+npx supabase login
+npx supabase link --project-ref TU_PROJECT_REF
+```
 
-- [Manual de usuario Markdown](docs/MANUAL_USUARIO.md)
-- [Manual de usuario PDF](output/pdf/MyTexture_Manual_Usuario_Completo.pdf)
-- [Manual técnico](docs/MANUAL_TECNICO.md)
-- [Manual técnico PDF](output/pdf/MyTexture_Manual_Tecnico_Completo.pdf)
-- [Informe R01–R62 actualizado](output/pdf/MyTexture_Manual_R01-R62_Capturas_100.pdf)
-- [Diccionario completo: 26 tablas y 242 campos](docs/DICCIONARIO_DATOS.md)
-- [Diagrama de base de datos PDF](output/pdf/MyTexture_Diagrama_Base_Datos.pdf)
-- [Configuración de Supabase](SUPABASE_SETUP.md)
-- [Requisitos del panel admin](docs/ADMIN_REQUIREMENTS.md)
-- [Compatibilidad](docs/COMPATIBILITY.md)
-- [Prueba de Stripe](supabase/STRIPE_TEST_SETUP.md)
-- [Presentación PowerPoint](output/presentation/MyTexture_Presentacion_Proyecto.pptx)
-- [Respaldo SQL ZIP](output/backup/MyTexture_Supabase_SQL_Backup_2026-12-09.zip)
+Despliega cada función según el proyecto y su configuración en `supabase/config.toml`:
 
-## Comandos
+```powershell
+npx supabase functions deploy register-regular-user --no-verify-jwt
+npx supabase functions deploy mytexture-assistant --no-verify-jwt
+npx supabase functions deploy rapid-responder
+npx supabase functions deploy create-stripe-checkout --no-verify-jwt
+npx supabase functions deploy verify-stripe-payment --no-verify-jwt
+npx supabase functions deploy stripe-webhook --no-verify-jwt
+npx supabase functions deploy refund-appointment --no-verify-jwt
+```
 
-| Comando | Uso |
+La función `rapid-responder` valida el JWT en el gateway y requiere encabezado de autorización. Las funciones que aceptan preflight sin JWT verifican identidad, firma o permisos dentro de su código según el flujo.
+
+### Secretos de servidor
+
+Configúralos en **Supabase → Edge Functions → Secrets** o con `npx supabase secrets set NOMBRE=VALOR`:
+
+- `GEMINI_API_KEY`: asistente IA.
+- `GEMINI_MODEL`: modelo Gemini configurado para el proyecto.
+- `MYTEXTURE_AI_SYSTEM_PROMPT`: personalización del asistente.
+- `STRIPE_SECRET_KEY`: clave secreta de Stripe Sandbox con prefijo `sk_test_`.
+- `STRIPE_WEBHOOK_SECRET`: firma del webhook de Stripe.
+- `APP_URL`: URL pública de la aplicación para retornos de Checkout y CORS.
+- `STRIPE_REFUND_ADMIN_USER_IDS`: UUID autorizados para operaciones de reembolso.
+
+Supabase proporciona las variables del proyecto que usan las Edge Functions. La `service_role` es privilegiada y solo se usa en servidor; nunca la pongas en el cliente, README, issues o commits.
+
+### Autorizar una cuenta administradora
+
+Primero crea o confirma la cuenta en **Supabase → Authentication → Users**. Después agrega su UUID desde el SQL Editor:
+
+```sql
+insert into private.admin_members (user_id)
+values ('UUID-DE-LA-CUENTA'::uuid)
+on conflict (user_id) do nothing;
+```
+
+La persona inicia sesión con su correo y contraseña; el sistema valida la lista privada y solicita el OTP enviado al correo.
+
+## Rutas principales
+
+| Ruta | Área |
 | --- | --- |
-| npm ci | Instala dependencias del lockfile. |
-| npm start | Servidor local. |
-| npm run build | Compila recursos en www. |
-| npm run android:sync | Compila y sincroniza con Capacitor. |
-| npm run android:open | Abre Android Studio. |
-| npm run lint | ESLint, tipos E2E y formato. |
-| npm run test:unit | Pruebas unitarias configuradas. |
-| npm run test:e2e | Recorridos Playwright configurados. |
+| `/home` | Inicio público. |
+| `/choose` | Selección de rol. |
+| `/register` | Registro. |
+| `/login` | Acceso por rol. |
+| `/dashboard` | Panel de usuario o dermatólogo autenticado. |
+| `/admin` | Panel de administración con cuenta autorizada. |
+| `/revision-sanciones` | Consulta de una medida o revisión. |
+| `/reset-password` | Recuperación de contraseña. |
 
-## Rutas
+## Seguridad y privacidad
 
-| Ruta | Función |
+- RLS se mantiene activa para que las cuentas solo accedan a los registros permitidos por sus políticas y relaciones.
+- Las claves públicas de Supabase pueden estar en la configuración del cliente; las claves privadas deben permanecer en secretos del servidor.
+- Las imágenes personales se almacenan en bucket privado y se envían a proveedores externos solo tras el consentimiento correspondiente.
+- Stripe está configurado para pruebas; utiliza `sk_test_` y no procesa cobros reales.
+- Los análisis y respuestas de IA son informativos. No diagnostican enfermedades ni reemplazan a un profesional.
+- No publiques archivos de entorno con valores reales, contraseñas, tokens, keystores ni registros personales.
+
+## Manual de usuario
+
+El manual explica registro, acceso y los apartados de usuario, dermatólogo y administración con capturas ilustrativas:
+
+- [Manual de usuario en PDF](output/pdf/MyTexture_Manual_Usuario_Completo.pdf)
+- [Manual de usuario en Markdown](docs/MANUAL_USUARIO.md)
+
+## Solución de problemas
+
+| Síntoma | Qué revisar |
 | --- | --- |
-| /home | Inicio público. |
-| /choose | Selección de rol. |
-| /register | Registro. |
-| /login | Inicio de sesión de usuario, dermatólogo o admin. |
-| /dashboard | Panel autenticado. |
-| /admin | Panel para cuentas admin autorizadas. |
-| /revision-sanciones | Consulta o apelación de medidas. |
-| /reset-password | Recuperación de contraseña. |
-
-## Seguridad
-
-Las claves privadas deben estar en Supabase Edge Functions Secrets. La clave pública del cliente requiere RLS. Las fotos se envían a proveedores solo con consentimiento. La IA y los análisis no ofrecen diagnóstico médico. No publiques archivos de entorno, keystores, tokens, contraseñas ni datos reales de prueba.
-
+| La app no conecta con Supabase | URL, clave `anon`/`publishable`, variables de entorno y disponibilidad del proyecto. |
+| No llega el código de acceso | SMTP, plantilla OTP con `{{ .Token }}`, carpeta de spam y límites de envío de Supabase. |
+| Rutinas o citas no se guardan | Migraciones aplicadas, sesión activa, permisos RLS, valores permitidos y disponibilidad publicada. |
+| La IA no responde | Edge Function desplegada, `GEMINI_API_KEY`, modelo, conexión y cuota del proveedor. |
+| El análisis visual falla | Consentimiento, permiso de cámara, tamaño/tipo de imagen, bucket y función desplegada. |
+| Stripe no confirma la cita | Clave `sk_test_`, webhook y secreto de firma, moneda USD y sesión de Checkout correcta. |
+| El APK no trae los cambios web recientes | Ejecuta `npm run android:sync`, espera Gradle Sync en Android Studio y vuelve a generar el paquete. |
+| Node o Gradle se quedan sin memoria en Windows | Cierra procesos pesados, revisa RAM disponible y usa el tamaño de heap recomendado en la sección Android. |
