@@ -1,6 +1,7 @@
 <div align="center">
-  <img src="src/assets/mytexture-logo-full.webp" alt="Logotipo oficial de MyTexture" width="210" />
+  <img src="src/assets/mytexture-logo-full.png" alt="Logotipo oficial de MyTexture" width="220" />
   <h1>MyTexture</h1>
+  <img src="https://readme-typing-svg.demolab.com?font=DM+Sans&amp;weight=600&amp;size=19&amp;pause=1200&amp;color=55A9C6&amp;center=true&amp;vCenter=true&amp;width=760&amp;lines=Rutinas%2C+progreso+y+orientaci%C3%B3n;Piel+y+cabello+con+seguimiento;Conexi%C3%B3n+con+dermat%C3%B3logos" alt="Animación: rutinas, progreso y orientación para piel y cabello" />
   <p><strong>Bienestar de piel y cabello, seguimiento personal y conexión con dermatólogos.</strong></p>
   <p><strong>Creador:</strong> Enrique Ogando &nbsp; · &nbsp; <strong>Colaborador:</strong> Jeremy Enmanuel</p>
 </div>
@@ -710,7 +711,6 @@ La persona inicia sesión con su correo y contraseña; el sistema valida la list
 El manual explica registro, acceso y los apartados de usuario, dermatólogo y administración con capturas ilustrativas:
 
 - [Manual de usuario en PDF](output/pdf/MyTexture_Manual_Usuario_Completo.pdf)
-- [Manual de usuario en Markdown](docs/MANUAL_USUARIO.md)
 
 ## Solución de problemas
 
@@ -724,3 +724,7 @@ El manual explica registro, acceso y los apartados de usuario, dermatólogo y ad
 | Stripe no confirma la cita | Clave `sk_test_`, webhook y secreto de firma, moneda USD y sesión de Checkout correcta. |
 | El APK no trae los cambios web recientes | Ejecuta `npm run android:sync`, espera Gradle Sync en Android Studio y vuelve a generar el paquete. |
 | Node o Gradle se quedan sin memoria en Windows | Cierra procesos pesados, revisa RAM disponible y usa el tamaño de heap recomendado en la sección Android. |
+
+## Conclusión
+
+MyTexture fue creado por **Enrique Ogando**, con la colaboración de **Jeremy Enmanuel**, para reunir el cuidado personal de piel y cabello, el seguimiento de rutinas y la conexión con dermatólogos en una sola aplicación. El repositorio contiene la guía para instalarla, configurar sus servicios y generar la versión Android desde Android Studio.
