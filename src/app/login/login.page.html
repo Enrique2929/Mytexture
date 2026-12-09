@@ -5,42 +5,44 @@
     <section class="panel">
       <a class="auth-brand" routerLink="/home" aria-label="Ir al inicio de MyTexture"><img src="/assets/mytexture-home-wordmark.png" alt="MyTexture" /></a>
       <img class="profile-avatar" [src]="avatarSrc" alt="Avatar de perfil" />
-      @if (selection) { <p class="avatar-caption">{{ selection.role === 'dermatologo' ? 'Dermatólogo' : selection.gender === 'hombre' ? 'Usuario Hombre' : 'Usuario Mujer' }}</p> }
+      @if (adminMode) { <p class="avatar-caption">Acceso de administrador autorizado</p> } @else if (selection) { <p class="avatar-caption">{{ selection.role === 'dermatologo' ? 'Dermatólogo' : selection.gender === 'hombre' ? 'Usuario Hombre' : 'Usuario Mujer' }}</p> }
       <h1>Bienvenido de nuevo</h1>
       <p class="intro">Nos alegra verte. Inicia sesión para continuar.</p>
       <nav class="auth-tabs" aria-label="Acceso a la cuenta">
         <a class="tab active" routerLink="/login" aria-current="page">Iniciar sesión</a>
-        <a class="tab" routerLink="/register">Crear cuenta</a>
+        <a class="tab" routerLink="/register" [queryParams]="selection ? { role: selection.role, gender: selection.gender } : null">Crear cuenta</a>
       </nav>
       @if (!awaitingEmailCode) { <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <label class="field-label" for="login-email">Correo electrónico</label>
         <input id="login-email" class="field" type="email" inputmode="email" autocomplete="email" placeholder="Correo electrónico" formControlName="email" [class.invalid]="form.controls.email.touched && form.controls.email.invalid" />
         @if (form.controls.email.touched && form.controls.email.hasError('required')) { <small class="field-error">Escribe tu correo electrónico.</small> }
         @if (form.controls.email.touched && form.controls.email.hasError('email')) { <small class="field-error">Ingresa un correo con formato válido.</small> }
-        <label class="field-label password-label" for="login-password">Contraseña</label>
-        <div class="password-wrap">
-          <input id="login-password" class="field" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Contraseña" formControlName="password" [class.invalid]="form.controls.password.touched && form.controls.password.invalid" />
-          <button class="visibility-button" type="button" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="showPassword = !showPassword">◉</button>
-        </div>
-        @if (form.controls.password.touched && form.controls.password.hasError('required')) { <small class="field-error">Escribe tu contraseña.</small> }
-        @if (form.controls.password.touched && form.controls.password.hasError('minlength')) { <small class="field-error">La contraseña debe tener al menos 8 caracteres.</small> }
-        <a class="forgot-link" routerLink="/reset-password">¿Olvidaste tu contraseña?</a>
-        @if (selection?.role === 'dermatologo') { <button class="resend-code-button" type="button" (click)="showEmailCodeForm()">¿Ya creaste la cuenta? Confirma tu correo con el código</button> }
+        @if (selection?.role !== 'dermatologo') {
+          <label class="field-label password-label" for="login-password">Contraseña</label>
+          <div class="password-wrap">
+            <input id="login-password" class="field" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Contraseña" formControlName="password" [class.invalid]="form.controls.password.touched && form.controls.password.invalid" />
+            <button class="visibility-button" type="button" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="showPassword = !showPassword">◉</button>
+          </div>
+          @if (form.controls.password.touched && form.controls.password.hasError('required')) { <small class="field-error">Escribe tu contraseña.</small> }
+          @if (form.controls.password.touched && form.controls.password.hasError('minlength')) { <small class="field-error">La contraseña debe tener al menos 8 caracteres.</small> }
+          <a class="forgot-link" routerLink="/reset-password">¿Olvidaste tu contraseña?</a>
+        } @else { <p class="intro">Para acceder como dermatólogo, te enviaremos un código de un solo uso a tu correo.</p> }
         @if (errorMessage) { <div class="notice error-notice" role="alert">{{ errorMessage }}</div> }
         @if (successMessage) { <div class="notice success-notice" role="status">{{ successMessage }}</div> }
-        <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy">{{ busy ? (pendingConfirmationForEmail ? 'Continuando…' : 'Ingresando…') : (pendingConfirmationForEmail ? 'Continuar con confirmación' : 'Iniciar sesión') }}</ion-button>
+        @if (adminMode) { <p class="intro admin-login-note">Debes usar la cuenta y contraseña autorizadas. Si Supabase no reconoce esa cuenta como administradora, no se enviará ningún código.</p> }
+        <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy || ((selection?.role === 'dermatologo' || adminMode) && resendCooldownSeconds > 0)">{{ busy ? ((selection?.role === 'dermatologo' || adminMode) ? 'Validando y enviando código…' : 'Ingresando…') : (selection?.role === 'dermatologo' || adminMode) && resendCooldownSeconds > 0 ? 'Espera ' + resendCooldownSeconds + ' s para pedir código' : (selection?.role === 'dermatologo' || adminMode) ? 'Validar y enviar código' : 'Iniciar sesión' }}</ion-button>
       </form> } @else { <form [formGroup]="verificationForm" (ngSubmit)="verifyEmailCode()" novalidate>
-        <p class="intro">La cuenta está creada. Escribe el código que enviamos a <strong>{{ pendingEmail }}</strong> para activar el acceso.</p>
-        <label class="field-label" for="login-signup-code">Código de Gmail</label>
-        <input id="login-signup-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Código de confirmación" formControlName="code" [class.invalid]="verificationForm.controls.code.touched && verificationForm.controls.code.invalid" />
+        <p class="intro">{{ verificationPurpose === 'signup' ? 'Escribe el código que enviamos a ' : 'Enviamos un código de acceso a ' }}<strong>{{ pendingEmail }}</strong>{{ verificationPurpose === 'signup' ? ' para confirmar tu correo.' : verificationPurpose === 'admin' ? '. Escríbelo para verificar el acceso de administrador.' : '. Escríbelo para iniciar sesión.' }}</p>
+        <label class="field-label" for="login-signup-code">Código de acceso</label>
+        <input id="login-signup-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Código de seis dígitos" formControlName="code" [class.invalid]="verificationForm.controls.code.touched && verificationForm.controls.code.invalid" />
         @if (verificationForm.controls.code.touched && verificationForm.controls.code.invalid) { <small class="field-error">Escribe el código numérico que recibiste.</small> }
         @if (errorMessage) { <div class="notice error-notice" role="alert">{{ errorMessage }}</div> }
         @if (successMessage) { <div class="notice success-notice" role="status">{{ successMessage }}</div> }
-        <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy">{{ busy ? 'Verificando…' : 'Confirmar correo e iniciar sesión' }}</ion-button>
-        <button class="resend-code-button" type="button" [disabled]="resendingCode || busy" (click)="resendEmailCode()">{{ resendingCode ? 'Enviando…' : 'Reenviar código' }}</button>
-        @if (!pendingConfirmationForEmail) { <button class="resend-code-button" type="button" [disabled]="busy || resendingCode" (click)="returnToPasswordForm()">Volver al inicio de sesión</button> }
+        <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy">{{ busy ? 'Verificando…' : (verificationPurpose === 'signup' ? 'Confirmar correo y acceder' : verificationPurpose === 'admin' ? 'Verificar código e ingresar' : 'Iniciar sesión') }}</ion-button>
+        <button class="resend-code-button" type="button" [disabled]="resendingCode || busy || resendCooldownSeconds > 0" (click)="resendEmailCode()">{{ resendingCode ? 'Enviando…' : resendCooldownSeconds > 0 ? 'Espera ' + resendCooldownSeconds + ' s para reenviar' : 'Reenviar código' }}</button>
+        <button class="resend-code-button" type="button" [disabled]="busy || resendingCode" (click)="returnToEmailForm()">Cambiar correo</button>
       </form> }
-      <p class="switch-copy">¿Aún no tienes cuenta? <a routerLink="/register">Crear cuenta</a></p>
+      <p class="switch-copy">¿Aún no tienes cuenta? <a routerLink="/register" [queryParams]="selection ? { role: selection.role, gender: selection.gender } : null">Crear cuenta</a></p>
     </section>
     <p class="photo-credit">Tu cuidado diario, con intención.</p>
   </main>

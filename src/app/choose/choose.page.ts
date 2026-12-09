@@ -29,12 +29,16 @@ export class ChoosePage {
     }
     if (this.role && this.gender) {
       this.auth.saveSelection({ role: this.role, gender: this.gender });
-      void this.router.navigateByUrl('/login');
+      void this.router.navigate(['/login'], { queryParams: { role: this.role, gender: this.gender } });
     }
   }
 
   chooseRole(role: UserRole): void {
     this.role = role;
+  }
+
+  chooseAdmin(): void {
+    void this.router.navigate(['/login'], { queryParams: { role: 'admin' } });
   }
 
   chooseGender(gender: Gender): void {

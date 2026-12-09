@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, HostListener, Input, OnChanges, OnDestroy, OnInit, inject } from '@angular/core';
+import { Printer } from '@capgo/capacitor-printer';
+import { ChangeDetectorRef, Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { AuthService } from '../auth/auth.service';
@@ -11,7 +12,7 @@ interface AppointmentNote extends DashboardRow { appointment_id: string; dermato
 interface AppointmentNotice extends DashboardRow { appointment_id: string; event_type: string; rejection_note?: string | null; read_at: string | null }
 interface Consultation extends DashboardRow { user_id: string; dermatologist_id: string; specialist: string; topic: string; message: string; status: string; scheduled_at: string | null }
 interface DoctorPatientProfile { patient_id: string; full_name: string; avatar_path: string | null; avatarUrl?: string }
-interface CatalogProduct extends DashboardRow { name: string; brand: string; category: string; characteristics: string[]; description: string; usage_instructions: string; warnings: string; image_url: string | null; active: boolean }
+interface CatalogProduct extends DashboardRow { name: string; brand: string; category: string; characteristics: string[]; description: string; usage_instructions: string; warnings: string; image_url: string | null; catalog_image_url?: string | null; active: boolean; doctor_product?: boolean }
 interface RecommendedProduct { id: string; name: string; brand: string; category: string; description: string; usage_instructions: string; warnings: string; image_url: string | null }
 interface ConsultationMessage extends DashboardRow { consultation_id: string; sender_id: string; body: string; created_at: string; read_at?: string | null }
 interface ConsultationPresence { peer_id: string; last_seen_at: string | null }
@@ -29,6 +30,7 @@ interface DoctorRating { dermatologist_id: string; average_rating: number; revie
 })
 export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   @Input() section: 'directory' | 'patient-appointments' | 'patient-requests' | 'patient-chat' | 'home' | 'appointments' | 'payments' | 'requests' | 'chat' | 'products' | 'reports' | 'settings' = 'directory';
+  @Output() navigateTo = new EventEmitter<'doctor-config' | 'doctor-citas' | 'doctor-solicitudes' | 'doctor-chat' | 'doctor-productos'>();
   private readonly auth = inject(AuthService);
   private readonly data = inject(DashboardDataService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -47,6 +49,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   noteSavingId: string | null = null;
   consultations: Consultation[] = [];
   catalogProducts: CatalogProduct[] = [];
+  myDoctorProducts: CatalogProduct[] = [];
   reports: ConsultationReport[] = [];
   reportResponses: Record<string, string> = {};
   respondingReportId: string | null = null;
@@ -64,6 +67,11 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   requestDraft = { topic: '', message: '' };
   messageDraft = '';
   catalogSearch = '';
+  doctorProductFormOpen = false;
+  doctorProductSaving = false;
+  doctorProductImageFile: File | null = null;
+  doctorProductImagePreview = '';
+  doctorProductDraft = { name: '', brand: '', category: 'piel', description: '', usage_instructions: '', warnings: '', image_url: '' };
   reportingThread: Consultation | null = null;
   deletingConversation: Consultation | null = null;
   deletingConversationBusy = false;
@@ -80,6 +88,8 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   private stopRealtime: (() => void) | null = null;
   private realtimeFallbackPoll = 0;
   private realtimeRefreshTimer = 0;
+  private refreshInProgress = false;
+  private refreshQueued = false;
   private previousSection: string | null = null;
   private paymentReturnPoll = 0;
   private verifiedStripeSessions = new Set<string>();
@@ -110,7 +120,6 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   hour = { weekday: 1, start_time: '09:00', end_time: '13:00' };
   booking = { appointment_date: this.today, appointment_time: '', reason: '', requested_duration_minutes: 30 };
   readonly weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  private readonly seenAppointmentsKey = `mytexture-seen-doctor-appointments-${this.userId}`;
 
   get specialties(): string[] { return ['Todas', ...new Set(this.doctors.filter((doctor) => doctor.is_available).map((doctor) => doctor.specialty))]; }
   get filteredDoctors(): Doctor[] { return this.doctors.filter((doctor) => doctor.is_available && (this.specialtyFilter === 'Todas' || doctor.specialty === this.specialtyFilter)); }
@@ -155,6 +164,18 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   }
   private minutes(value: string): number { const [hours, minutes] = value.slice(0, 5).split(':').map(Number); return hours * 60 + minutes; }
   get ownDoctor(): Doctor | undefined { return this.doctors.find((doctor) => doctor.id === this.userId); }
+  get doctorGuideSteps(): Array<{ id: string; title: string; detail: string; section: 'doctor-config' | 'doctor-citas' | 'doctor-solicitudes' | 'doctor-chat' | 'doctor-productos'; complete: boolean }> {
+    const doctor = this.ownDoctor;
+    return [
+      { id: 'profile', title: 'Completa tu perfil', detail: 'Añade tu especialidad, descripción, precio y ubicación.', section: 'doctor-config', complete: !!doctor && !!doctor.specialty?.trim() && !!doctor.bio?.trim() && doctor.consultation_fee !== null && !!(doctor.location_label || doctor.location_address) },
+      { id: 'hours', title: 'Publica tus horarios', detail: 'Define los días y horas en los que recibes pacientes.', section: 'doctor-config', complete: this.hours.some((item) => item.user_id === this.userId && item.active) },
+      { id: 'requests', title: 'Revisa las solicitudes', detail: this.pendingAppointmentCount + this.pendingConsultations.length ? `${this.pendingAppointmentCount + this.pendingConsultations.length} solicitud(es) esperan tu respuesta.` : 'Tu bandeja está al día; aquí aparecerán las nuevas solicitudes.', section: 'doctor-solicitudes', complete: this.pendingAppointmentCount + this.pendingConsultations.length === 0 },
+      { id: 'chat', title: 'Acompaña a tus pacientes', detail: this.acceptedConsultations.length ? 'Abre el chat para responder y compartir recomendaciones.' : 'Al aceptar una solicitud, podrás continuar en el chat.', section: 'doctor-chat', complete: this.acceptedConsultations.length > 0 },
+      { id: 'products', title: 'Prepara tu catálogo', detail: this.myDoctorProducts.length ? `${this.myDoctorProducts.length} producto(s) listos para recomendar.` : 'Añade productos para compartirlos durante una consulta.', section: 'doctor-productos', complete: this.myDoctorProducts.length > 0 },
+    ];
+  }
+  get doctorGuideCompletedCount(): number { return this.doctorGuideSteps.filter((step) => step.complete).length; }
+  goToDoctorStep(section: 'doctor-config' | 'doctor-citas' | 'doctor-solicitudes' | 'doctor-chat' | 'doctor-productos'): void { this.navigateTo.emit(section); }
   get ownAppointments(): Appointment[] { return this.appointments.filter((item) => this.isDoctor ? item.dermatologist_id === this.userId : item.user_id === this.userId && !item.hidden_by_patient); }
   get doctorAppointments(): Appointment[] { return this.ownAppointments.filter((item) => !item.hidden_by_doctor && (this.appointmentFilter === 'todas' || item.status === this.appointmentFilter)).sort((a, b) => `${b.appointment_date}${b.appointment_time}`.localeCompare(`${a.appointment_date}${a.appointment_time}`)); }
   get paymentAppointments(): Appointment[] { return [...this.ownAppointments].sort((a, b) => `${b.appointment_date}${b.appointment_time}`.localeCompare(`${a.appointment_date}${a.appointment_time}`)); }
@@ -234,7 +255,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   get consultationRequests(): Consultation[] { return this.visibleConsultations; }
   get filteredCatalogProducts(): CatalogProduct[] {
     const term = this.catalogSearch.trim().toLocaleLowerCase('es');
-    return this.catalogProducts.filter((item) => item.active && (!term || `${item.name} ${item.brand} ${item.category} ${item.characteristics.join(' ')}`.toLocaleLowerCase('es').includes(term)));
+    return [...this.catalogProducts, ...this.myDoctorProducts].filter((item) => item.active && (!term || `${item.name} ${item.brand} ${item.category} ${(item.characteristics ?? []).join(' ')}`.toLocaleLowerCase('es').includes(term)));
   }
   canChat(thread: Consultation): boolean { return ['aceptada', 'agendada', 'respondida'].includes(thread.status); }
   consultationStatusLabel(status: string): string { return status === 'solicitada' ? 'Pendiente' : this.canChat({ status } as Consultation) ? 'Aceptada' : 'Rechazada'; }
@@ -267,7 +288,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     if (this.userId) {
       this.stopRealtime = this.data.subscribeToChanges(
         this.userId,
-        () => this.scheduleRealtimeRefresh(),
+        (table) => this.scheduleRealtimeRefresh(table),
         (connected) => this.setRealtimeFallback(connected),
       );
     }
@@ -276,7 +297,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     this.previousSection = this.section;
     if (this.userId) {
       void this.updatePresence();
-      this.heartbeatPoll = window.setInterval(() => void this.updatePresence(), 30_000);
+      this.heartbeatPoll = window.setInterval(() => { if (document.visibilityState === 'visible') void this.updatePresence(); }, 60_000);
     }
   }
   ngOnChanges(): void {
@@ -286,13 +307,20 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       void this.refreshConsultations();
     }
   }
-  private scheduleRealtimeRefresh(): void {
+  private scheduleRealtimeRefresh(table?: string): void {
     if (this.realtimeRefreshTimer) window.clearTimeout(this.realtimeRefreshTimer);
     this.realtimeRefreshTimer = window.setTimeout(() => {
       this.realtimeRefreshTimer = 0;
+      if (table === 'consultation_messages') {
+        if (this.selectedConversation) void this.refreshMessages();
+        else if (this.section === 'chat' || this.section === 'patient-chat') void this.refreshRecentConversationMessages();
+        return;
+      }
       void this.refresh(true);
-      void this.refreshConsultations();
-      if (this.selectedConversation) void this.refreshMessages();
+      if (!table) {
+        if (this.section === 'chat' || this.section === 'patient-chat') void this.refreshConsultations();
+        if (this.selectedConversation) void this.refreshMessages();
+      }
     }, 250);
   }
   private setRealtimeFallback(connected: boolean): void {
@@ -300,24 +328,31 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       if (this.realtimeFallbackPoll) window.clearInterval(this.realtimeFallbackPoll);
       this.realtimeFallbackPoll = 0;
     } else if (!this.realtimeFallbackPoll) {
-      this.realtimeFallbackPoll = window.setInterval(() => this.scheduleRealtimeRefresh(), 30_000);
+      this.realtimeFallbackPoll = window.setInterval(() => {
+        if (document.visibilityState === 'visible') this.scheduleRealtimeRefresh();
+      }, 90_000);
     }
   }
   @HostListener('window:focus')
   onWindowFocus(): void { this.scheduleRealtimeRefresh(); }
+  private async refreshRecentConversationMessages(): Promise<void> {
+    try {
+      const messages = await this.data.listRecent<ConsultationMessage>('consultation_messages', 'created_at.desc', 200);
+      this.conversationMessages = [...messages].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      this.cdr.markForCheck();
+    } catch { /* Keep the current chat previews while offline. */ }
+  }
   private async refreshConsultations(): Promise<void> {
     try {
-      const [consultations, catalogProducts, messages, reports, notes] = await Promise.all([
-        this.data.list<Consultation>('consultations', 'created_at.desc'),
-        this.data.list<CatalogProduct>('product_catalog', 'name.asc').catch(() => []),
-        this.data.list<ConsultationMessage>('consultation_messages', 'created_at.asc').catch(() => []),
-        this.data.list<ConsultationReport>('consultation_reports', 'created_at.desc').catch(() => []),
-        this.data.list<AppointmentNote>('appointment_consultation_notes', 'updated_at.desc').catch(() => []),
+      const [consultations, messages, reports, notes] = await Promise.all([
+        this.isDoctor ? this.data.listBy<Consultation>('consultations', 'dermatologist_id', this.userId, 'created_at.desc') : this.data.listBy<Consultation>('consultations', 'user_id', this.userId, 'created_at.desc'),
+        this.data.listRecent<ConsultationMessage>('consultation_messages', 'created_at.desc', 200).catch(() => []),
+        this.isDoctor ? this.data.listBy<ConsultationReport>('consultation_reports', 'dermatologist_id', this.userId, 'created_at.desc').catch(() => []) : this.data.listBy<ConsultationReport>('consultation_reports', 'reporter_id', this.userId, 'created_at.desc').catch(() => []),
+        this.isDoctor ? this.data.listBy<AppointmentNote>('appointment_consultation_notes', 'dermatologist_id', this.userId, 'updated_at.desc').catch(() => []) : this.data.listBy<AppointmentNote>('appointment_consultation_notes', 'user_id', this.userId, 'updated_at.desc').catch(() => []),
       ]);
       this.consultations = consultations;
-      this.catalogProducts = catalogProducts;
-      this.conversationMessages = messages;
-      this.reports = await Promise.all(reports.map(async (report) => ({ ...report, evidenceUrl: report.evidence_path ? await this.data.signedPhoto(report.evidence_path).catch(() => undefined) : undefined })));
+      this.conversationMessages = [...messages].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      this.reports = reports.map((report) => ({ ...report }));
       this.appointmentNotes = notes;
       this.noteDrafts = Object.fromEntries(notes.map((note) => [note.appointment_id, { observations: note.observations, recommendations: note.recommendations }]));
       for (const appointment of this.appointments) this.noteDrafts[appointment.id] ??= { observations: '', recommendations: '' };
@@ -333,20 +368,26 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     } catch { /* Keep the cached list visible if the network is momentarily unavailable. */ }
   }
   async refresh(silent = false): Promise<void> {
+    if (this.refreshInProgress) {
+      this.refreshQueued = true;
+      return;
+    }
+    this.refreshInProgress = true;
     if (!silent) this.loading = true;
     this.error = '';
     try {
       const request = Promise.all([
-        this.data.list<Doctor>('doctor_profiles').catch(() => []),
-        this.data.list<OfficeHour>('doctor_availability', 'weekday.asc').catch(() => []),
-        this.data.list<Appointment>('appointments', 'appointment_date.asc').catch(() => []),
-        this.data.list<Consultation>('consultations', 'created_at.desc').catch(() => []),
+        this.isDoctor ? this.data.listBy<Doctor>('doctor_profiles', 'id', this.userId).catch(() => []) : this.data.list<Doctor>('doctor_profiles').catch(() => []),
+        this.isDoctor ? this.data.listBy<OfficeHour>('doctor_availability', 'user_id', this.userId, 'weekday.asc').catch(() => []) : this.data.list<OfficeHour>('doctor_availability', 'weekday.asc').catch(() => []),
+        this.isDoctor ? this.data.listBy<Appointment>('appointments', 'dermatologist_id', this.userId, 'appointment_date.asc').catch(() => []) : this.data.listBy<Appointment>('appointments', 'user_id', this.userId, 'appointment_date.asc').catch(() => []),
+        this.isDoctor ? this.data.listBy<Consultation>('consultations', 'dermatologist_id', this.userId, 'created_at.desc').catch(() => []) : this.data.listBy<Consultation>('consultations', 'user_id', this.userId, 'created_at.desc').catch(() => []),
         this.data.list<CatalogProduct>('product_catalog', 'name.asc').catch(() => []),
-        this.data.list<ConsultationReport>('consultation_reports', 'created_at.desc').catch(() => []),
-        this.isDoctor ? Promise.resolve([] as DoctorReview[]) : this.data.list<DoctorReview>('doctor_reviews', 'created_at.desc').catch(() => []),
+        this.isDoctor ? this.data.listBy<ConsultationReport>('consultation_reports', 'dermatologist_id', this.userId, 'created_at.desc').catch(() => []) : this.data.listBy<ConsultationReport>('consultation_reports', 'reporter_id', this.userId, 'created_at.desc').catch(() => []),
+        this.isDoctor ? Promise.resolve([] as DoctorReview[]) : this.data.listBy<DoctorReview>('doctor_reviews', 'patient_id', this.userId, 'created_at.desc').catch(() => []),
         this.data.rpc<DoctorRating[]>('get_doctor_ratings', {}).catch(() => []),
-        this.data.list<AppointmentNote>('appointment_consultation_notes', 'updated_at.desc').catch(() => []),
-        this.data.list<AppointmentNotice>('appointment_notifications', 'created_at.desc').catch(() => []),
+        this.isDoctor ? this.data.listBy<AppointmentNote>('appointment_consultation_notes', 'dermatologist_id', this.userId, 'updated_at.desc').catch(() => []) : this.data.listBy<AppointmentNote>('appointment_consultation_notes', 'user_id', this.userId, 'updated_at.desc').catch(() => []),
+        this.isDoctor ? Promise.resolve([] as AppointmentNotice[]) : this.data.listBy<AppointmentNotice>('appointment_notifications', 'user_id', this.userId, 'created_at.desc').catch(() => []),
+        this.isDoctor ? this.data.listBy<CatalogProduct>('doctor_products', 'dermatologist_id', this.userId, 'created_at.desc').catch(() => []) : Promise.resolve([] as CatalogProduct[]),
       ]);
       let timeoutId = 0;
       const timedOut = Symbol('directory-timeout');
@@ -359,13 +400,18 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
         if (!silent) { this.doctors = []; this.hours = []; this.appointments = []; }
         return;
       }
-      const [doctors, hours, appointments, consultations, catalogProducts, reports, reviews, ratings, notes, notices] = result;
+      const [doctors, hours, appointments, consultations, catalogProducts, reports, reviews, ratings, notes, notices, myDoctorProducts] = result;
       this.doctors = await Promise.all(doctors.map(async (doctor) => ({
         ...doctor,
         avatarUrl: doctor.avatar_path ? await this.data.signedPhoto(doctor.avatar_path).catch(() => undefined) : undefined,
       })));
-      this.hours = hours; this.consultations = consultations; this.catalogProducts = catalogProducts; this.reports = await Promise.all(reports.map(async (report) => ({ ...report, evidenceUrl: report.evidence_path ? await this.data.signedPhoto(report.evidence_path).catch(() => undefined) : undefined }))); this.reviews = reviews; this.doctorRatings = ratings;
+      this.hours = hours; this.consultations = consultations; this.catalogProducts = catalogProducts; this.myDoctorProducts = myDoctorProducts.map((item) => ({ ...item, characteristics: [], doctor_product: true })); this.reports = reports.map((report) => ({ ...report })); this.reviews = reviews; this.doctorRatings = ratings;
       this.appointments = appointments;
+      if (this.selectedConversation) {
+        const updatedConversation = consultations.find((item) => item.id === this.selectedConversation?.id);
+        if (updatedConversation) this.selectedConversation = updatedConversation;
+        else this.closeConversation();
+      }
       await this.loadDoctorPatientProfiles(appointments, consultations);
       this.appointmentNotes = notes;
       this.noteDrafts = Object.fromEntries(notes.map((note) => [note.appointment_id, { observations: note.observations, recommendations: note.recommendations }]));
@@ -375,7 +421,15 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       if (!silent && !this.isDoctor) void this.verifySavedStripePayments(appointments);
       if (this.ownDoctor && !silent) this.profile = { specialty: this.ownDoctor.specialty, bio: this.ownDoctor.bio, consultation_fee: this.ownDoctor.consultation_fee, payment_currency: this.ownDoctor.payment_currency || 'DOP', payment_method: this.ownDoctor.payment_method || '', payment_instructions: this.ownDoctor.payment_instructions || '', location_label: this.ownDoctor.location_label ?? '', location_address: this.ownDoctor.location_address ?? '' };
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo cargar el directorio.'; }
-    finally { if (!silent) this.loading = false; this.cdr.markForCheck(); }
+    finally {
+      if (!silent) this.loading = false;
+      this.refreshInProgress = false;
+      this.cdr.markForCheck();
+      if (this.refreshQueued) {
+        this.refreshQueued = false;
+        this.scheduleRealtimeRefresh();
+      }
+    }
   }
 
   private async loadDoctorPatientProfiles(appointments: Appointment[], consultations: Consultation[]): Promise<void> {
@@ -392,15 +446,8 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     this.appointments = rows;
     if (!this.isDoctor) return;
     if (!this.notificationsInitialized) {
-      const stored = localStorage.getItem(this.seenAppointmentsKey);
-      if (!stored) {
-        this.knownAppointmentIds = new Set(rows.map((row) => row.id));
-        this.notificationIds = new Set(rows.filter((row) => row.status === 'pendiente').map((row) => row.id));
-      } else {
-        try { this.knownAppointmentIds = new Set(JSON.parse(stored) as string[]); } catch { this.knownAppointmentIds = new Set(); }
-        this.notificationIds = new Set(rows.filter((row) => row.status === 'pendiente' && !this.knownAppointmentIds.has(row.id)).map((row) => row.id));
-        for (const row of rows) this.knownAppointmentIds.add(row.id);
-      }
+      this.knownAppointmentIds = new Set(rows.map((row) => row.id));
+      this.notificationIds = new Set(rows.filter((row) => row.status === 'pendiente').map((row) => row.id));
       this.notificationsInitialized = true;
       return;
     }
@@ -411,7 +458,6 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     }
     for (const row of newRows) this.notificationIds.add(row.id);
     if (newRows.length) this.notice = newRows.length === 1 ? 'Tienes una nueva solicitud de cita.' : `Tienes ${newRows.length} nuevas solicitudes de cita.`;
-    localStorage.setItem(this.seenAppointmentsKey, JSON.stringify([...this.knownAppointmentIds].slice(-500)));
   }
 
   private async verifySavedStripePayments(rows: Appointment[]): Promise<void> {
@@ -449,7 +495,6 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       this.cdr.markForCheck();
     }).catch(() => undefined);
     this.notificationIds.clear();
-    localStorage.setItem(this.seenAppointmentsKey, JSON.stringify([...this.knownAppointmentIds].slice(-500)));
   }
 
   ngOnDestroy(): void {
@@ -459,6 +504,34 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     if (this.presencePoll) window.clearInterval(this.presencePoll);
     if (this.heartbeatPoll) window.clearInterval(this.heartbeatPoll);
     if (this.paymentReturnPoll) window.clearInterval(this.paymentReturnPoll);
+    this.clearDoctorProductImagePreview();
+  }
+
+  hideUnavailableProductImage(event: Event): void {
+    const image = event.target as HTMLImageElement;
+    image.hidden = true;
+    image.parentElement?.classList.add('image-unavailable');
+  }
+
+  onDoctorProductImage(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      this.error = 'Elige una imagen PNG, JPG/JPEG o de otro formato de imagen, de hasta 5 MB.';
+      input.value = '';
+      return;
+    }
+    this.clearDoctorProductImagePreview();
+    this.doctorProductImageFile = file;
+    this.doctorProductImagePreview = URL.createObjectURL(file);
+    this.error = '';
+  }
+
+  clearDoctorProductImagePreview(): void {
+    if (this.doctorProductImagePreview) URL.revokeObjectURL(this.doctorProductImagePreview);
+    this.doctorProductImagePreview = '';
+    this.doctorProductImageFile = null;
   }
 
   private handleStripeReturn(): void {
@@ -616,7 +689,7 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     const thread = this.selectedConversation;
     if (!this.isDoctor || !thread || !this.canChat(thread) || this.sendingMessage) return;
     this.sendingMessage = true; this.error = ''; this.notice = '';
-    const details: RecommendedProduct = { id: product.id, name: product.name, brand: product.brand, category: product.category, description: product.description, usage_instructions: product.usage_instructions, warnings: product.warnings, image_url: product.image_url };
+    const details: RecommendedProduct = { id: product.id, name: product.name, brand: product.brand, category: product.category, description: product.description.slice(0, 1000), usage_instructions: product.usage_instructions.slice(0, 700), warnings: product.warnings.slice(0, 700), image_url: product.image_url?.slice(0, 500) ?? null };
     try {
       const body = `\u2063MYTEXTURE_PRODUCT:${JSON.stringify(details)}\u2063`;
       const rows = await this.data.create<ConsultationMessage>('consultation_messages', { consultation_id: thread.id, sender_id: this.userId, body });
@@ -625,6 +698,37 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
       this.cdr.markForCheck();
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo enviar el producto.'; }
     finally { this.sendingMessage = false; this.cdr.markForCheck(); }
+  }
+  async saveDoctorProduct(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.isDoctor || this.doctorProductSaving) return;
+    const product = {
+      name: this.doctorProductDraft.name.trim(),
+      brand: this.doctorProductDraft.brand.trim(),
+      category: this.doctorProductDraft.category,
+      description: this.doctorProductDraft.description.trim(),
+      usage_instructions: this.doctorProductDraft.usage_instructions.trim(),
+      warnings: this.doctorProductDraft.warnings.trim(),
+      image_url: this.doctorProductDraft.image_url.trim() || null,
+    };
+    if (product.name.length < 2 || product.name.length > 120) { this.error = 'El nombre del producto debe tener entre 2 y 120 caracteres.'; return; }
+    if (product.brand.length > 120 || product.description.length > 1200 || product.usage_instructions.length > 800 || product.warnings.length > 800) { this.error = 'Revisa los límites de caracteres de los campos del producto.'; return; }
+    if (!['piel', 'cabello', 'mixta'].includes(product.category)) { this.error = 'Selecciona una categoría válida.'; return; }
+    if (product.image_url && !this.doctorProductImageFile && !/^https?:\/\//i.test(product.image_url)) { this.error = 'La imagen debe tener una dirección que empiece con http:// o https://.'; return; }
+    this.doctorProductSaving = true; this.error = ''; this.notice = '';
+    try {
+      if (this.doctorProductImageFile) product.image_url = await this.data.uploadDoctorProductImage(this.doctorProductImageFile);
+      const rows = await this.data.create<CatalogProduct>('doctor_products', { dermatologist_id: this.userId, ...product, active: true });
+      const created = rows[0];
+      if (!created) throw new Error('No se recibió el producto guardado.');
+      this.myDoctorProducts = [{ ...created, characteristics: [], doctor_product: true }, ...this.myDoctorProducts];
+      this.clearDoctorProductImagePreview();
+      this.doctorProductDraft = { name: '', brand: '', category: 'piel', description: '', usage_instructions: '', warnings: '', image_url: '' };
+      this.doctorProductFormOpen = false;
+      this.notice = 'Producto agregado a tu catálogo. Ya puedes compartirlo con un paciente desde el chat.';
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'No se pudo guardar tu producto.';
+    } finally { this.doctorProductSaving = false; this.cdr.markForCheck(); }
   }
   recommendedProduct(message: ConsultationMessage): RecommendedProduct | null {
     const match = message.body.match(/\u2063MYTEXTURE_PRODUCT:([^\u2063]+)\u2063/);
@@ -642,13 +746,17 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     this.sendingMessage = true; this.error = ''; this.notice = '';
     try {
       const mine = await this.data.listBy<CatalogProduct>('products', 'user_id', this.userId).catch(() => []);
-      if (mine.some((item) => item.name.toLocaleLowerCase('es') === product.name.toLocaleLowerCase('es') && item.brand.toLocaleLowerCase('es') === product.brand.toLocaleLowerCase('es'))) {
-        this.notice = 'Ese producto ya está guardado en tu colección.';
+      const existing = mine.find((item) => item.name.toLocaleLowerCase('es') === product.name.toLocaleLowerCase('es') && item.brand.toLocaleLowerCase('es') === product.brand.toLocaleLowerCase('es'));
+      if (existing) {
+        if (product.image_url && !existing.catalog_image_url) {
+          await this.data.update('products', existing.id, { catalog_image_url: product.image_url });
+          this.notice = 'El producto ya estaba guardado; añadimos la imagen que compartió tu dermatólogo.';
+        } else this.notice = 'Ese producto ya está guardado en tu colección.';
       } else {
-        await this.data.create('products', { user_id: this.userId, name: product.name, brand: product.brand, category: product.category, notes: product.description, usage_instructions: product.usage_instructions, warnings: product.warnings, photo_path: null, ai_recommended: false });
+        await this.data.create('products', { user_id: this.userId, name: product.name, brand: product.brand, category: product.category, notes: product.description, usage_instructions: product.usage_instructions, warnings: product.warnings, photo_path: null, catalog_image_url: product.image_url, ai_recommended: false });
         this.notice = 'Producto guardado en tu colección.';
       }
-    } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo guardar el producto.'; }
+    } catch (error) { this.error = error instanceof Error && error.message.includes('catalog_image_url') ? 'Para conservar la imagen recomendada, ejecuta supabase/catalog-product-images.sql en Supabase.' : error instanceof Error ? error.message : 'No se pudo guardar el producto.'; }
     finally { this.sendingMessage = false; this.cdr.markForCheck(); }
   }
   addChatEmoji(emoji: string): void { this.messageDraft += emoji; this.chatEmojiOpen = false; }
@@ -754,6 +862,14 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
     } catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo guardar tu explicación.'; }
     finally { this.respondingReportId = null; this.cdr.markForCheck(); }
   }
+
+  async toggleReportEvidence(report: ConsultationReport): Promise<void> {
+    if (!report.evidence_path) return;
+    if (report.evidenceUrl) { report.evidenceUrl = undefined; return; }
+    try { report.evidenceUrl = await this.data.signedPhoto(report.evidence_path); }
+    catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo abrir la evidencia.'; }
+    finally { this.cdr.markForCheck(); }
+  }
   messageTime(value: string): string { return new Date(value).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' }); }
 
   beginBooking(doctor: Doctor): void {
@@ -766,19 +882,15 @@ export class ExpertsPanelComponent implements OnChanges, OnInit, OnDestroy {
   paymentMethodLabel(value?: string | null): string {
     return ({ tarjeta: 'Tarjeta con Stripe', transferencia: 'Transferencia bancaria', efectivo: 'Efectivo en consulta', pago_movil: 'Pago móvil', otro: 'Otro medio acordado' } as Record<string, string>)[value ?? ''] ?? 'Por acordar con el dermatólogo';
   }
-  downloadPaymentReceipt(appointment: Appointment): void {
+  async downloadPaymentReceipt(appointment: Appointment): Promise<void> {
     if (!['pagado', 'reembolsado'].includes(appointment.payment_status)) return;
     const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
     const formattedDate = appointment.paid_at ? new Date(appointment.paid_at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' }) : 'No disponible; pago anterior a activar el historial.';
     const amount = appointment.consultation_fee === null ? 'Importe no disponible' : new Intl.NumberFormat('es', { style: 'currency', currency: appointment.payment_currency || 'DOP' }).format(Number(appointment.consultation_fee));
-    const html = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Comprobante MyTexture</title><style>body{font:16px Arial,sans-serif;color:#183d46;max-width:680px;margin:40px auto;padding:28px;border:1px solid #d6e6e3;border-radius:16px}h1{font:32px Georgia,serif;margin:0 0 8px}p{color:#587175;line-height:1.6}.row{display:flex;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid #e2ece8}.amount{font-size:24px;font-weight:700;color:#14869c}.foot{margin-top:24px;font-size:12px}</style><body><p>MYTEXTURE · COMPROBANTE DE PAGO</p><h1>Comprobante de cita</h1><p>Este documento resume el estado que MyTexture tiene registrado para tu cita.</p><div class="row"><span>Profesional</span><strong>${escapeHtml(this.doctorName(appointment.dermatologist_id))}</strong></div><div class="row"><span>Fecha de la cita</span><strong>${escapeHtml(appointment.appointment_date)} · ${escapeHtml(appointment.appointment_time.slice(0, 5))}</strong></div><div class="row"><span>Fecha del pago registrado</span><strong>${escapeHtml(formattedDate)}</strong></div><div class="row"><span>Medio de pago</span><strong>${escapeHtml(this.paymentMethodLabel(appointment.payment_method))}</strong></div><div class="row"><span>Estado</span><strong>${appointment.payment_status === 'reembolsado' ? 'Reembolsado' : 'Pagado'}</strong></div><div class="row"><span>Importe</span><strong class="amount">${escapeHtml(amount)}</strong></div><p class="foot">Comprobante informativo de MyTexture. No es una factura fiscal ni un recibo emitido por el banco o proveedor de pago.</p><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))</script></body></html>`;
-    const file = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(file);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `mytexture-comprobante-${appointment.id.slice(0, 8)}.html`;
-    document.body.appendChild(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const html = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Comprobante MyTexture</title><style>body{font:16px Arial,sans-serif;color:#183d46;max-width:680px;margin:40px auto;padding:28px;border:1px solid #d6e6e3;border-radius:16px}h1{font:32px Georgia,serif;margin:0 0 8px}p{color:#587175;line-height:1.6}.row{display:flex;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid #e2ece8}.amount{font-size:24px;font-weight:700;color:#14869c}.foot{margin-top:24px;font-size:12px}</style><body><p>MYTEXTURE · COMPROBANTE DE PAGO</p><h1>Comprobante de cita</h1><p>Este documento resume el estado que MyTexture tiene registrado para tu cita.</p><div class="row"><span>Profesional</span><strong>${escapeHtml(this.doctorName(appointment.dermatologist_id))}</strong></div><div class="row"><span>Fecha de la cita</span><strong>${escapeHtml(appointment.appointment_date)} · ${escapeHtml(appointment.appointment_time.slice(0, 5))}</strong></div><div class="row"><span>Fecha del pago registrado</span><strong>${escapeHtml(formattedDate)}</strong></div><div class="row"><span>Medio de pago</span><strong>${escapeHtml(this.paymentMethodLabel(appointment.payment_method))}</strong></div><div class="row"><span>Estado</span><strong>${appointment.payment_status === 'reembolsado' ? 'Reembolsado' : 'Pagado'}</strong></div><div class="row"><span>Importe</span><strong class="amount">${escapeHtml(amount)}</strong></div><p class="foot">Comprobante informativo de MyTexture. No es una factura fiscal ni un recibo emitido por el banco o proveedor de pago.</p></body></html>`;
+    try { await Printer.printHtml({ name: `Comprobante MyTexture ${appointment.id.slice(0, 8)}`, html }); }
+    catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo abrir el comprobante.'; }
+    finally { this.cdr.markForCheck(); }
   }
   onPaymentMethodChange(): void {
     if (this.profile.payment_method === 'tarjeta') {

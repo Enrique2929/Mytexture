@@ -30,7 +30,16 @@
               {
                 "glob": "**/*",
                 "input": "src/assets",
-                "output": "assets"
+                "output": "assets",
+                "ignore": [
+                  "mytexture-logo-full.png",
+                  "home-skin.jpg",
+                  "home-cleanse.jpg",
+                  "home-hair.jpg",
+                  "home-curls.jpg",
+                  "home-diversity.jpg",
+                  "home-portrait.jpg"
+                ]
               },
               {
                 "glob": "_headers",

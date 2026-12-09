@@ -1,5 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { createClient, type Session } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
 import { environment } from '../../environments/environment';
 
 export type UserRole = 'usuario' | 'dermatologo';
@@ -32,46 +34,98 @@ export class EmailNotConfirmedError extends Error {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly selectionKey = 'mytexture-auth-selection';
-  private readonly activeUserKey = 'mytexture-active-user-id';
-  private readonly pendingSignupEmailKey = 'mytexture-pending-signup-email';
+  private readonly router = inject(Router);
+  private readonly sessionStorageKey = 'mytexture-session-active';
+  private readonly lastActivityStorageKey = 'mytexture-session-last-activity';
+  private session: AuthResponse | null = null;
+  private selection: AuthSelection | null = null;
+  private readonly selectionsByUser = new Map<string, AuthSelection>();
+  private pendingSignupEmail: string | null = null;
+  private emailCodeAllowedAt = 0;
+  private lastActivityAt = 0;
+  private idleTimeout: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight: Promise<string> | null = null;
+  private emailCodeRequestInFlight: Promise<void> | null = null;
   private readonly supabase = createClient(environment.supabaseUrl.trim().replace(/\/$/, ''), environment.supabaseAnonKey.trim(), {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 
+  private get sessionStorageBackend(): Storage { return Capacitor.isNativePlatform() ? localStorage : sessionStorage; }
+
+  constructor() {
+    this.clearLegacyBrowserStorage();
+    this.restoreSession();
+    for (const eventName of ['pointerdown', 'keydown', 'touchstart', 'scroll']) {
+      window.addEventListener(eventName, this.onUserActivity, { passive: true });
+    }
+  }
+
+  private clearLegacyBrowserStorage(): void {
+    for (const storage of [localStorage, sessionStorage]) {
+      for (let index = storage.length - 1; index >= 0; index -= 1) {
+        const key = storage.key(index);
+        const isAppKey = key?.startsWith('mytexture-') || key === 'mytexture-session' || key?.startsWith('mytexture-session-');
+        const keepCurrentTabSession = (storage === sessionStorage || (Capacitor.isNativePlatform() && storage === localStorage)) && (key === this.sessionStorageKey || key === this.lastActivityStorageKey);
+        if (key && isAppKey && !keepCurrentTabSession) {
+          storage.removeItem(key);
+        }
+      }
+    }
+  }
+
+  private restoreSession(): void {
+    try {
+      const storage = this.sessionStorageBackend;
+      const stored = storage.getItem(this.sessionStorageKey);
+      if (!stored) return;
+      const session = JSON.parse(stored) as AuthResponse;
+      const lastActivityAt = Number(storage.getItem(this.lastActivityStorageKey));
+      if (!session.access_token || !session.refresh_token || !session.user?.id || !Number.isFinite(lastActivityAt)) {
+        this.clearStoredSession();
+        return;
+      }
+      this.session = session;
+      this.lastActivityAt = lastActivityAt;
+    } catch {
+      this.clearStoredSession();
+    }
+  }
+
+  private readonly onUserActivity = (): void => {
+    if (!this.session) return;
+    const now = Date.now();
+    if (now - this.lastActivityAt < 15_000) return;
+    this.lastActivityAt = now;
+    this.sessionStorageBackend.setItem(this.lastActivityStorageKey, String(now));
+  }
+
+  private clearStoredSession(): void {
+    for (const storage of new Set<Storage>([sessionStorage, localStorage])) {
+      storage.removeItem(this.sessionStorageKey);
+      storage.removeItem(this.lastActivityStorageKey);
+    }
+  }
+
   saveSelection(selection: AuthSelection, userId?: string): void {
-    sessionStorage.setItem(userId ? `${this.selectionKey}-${userId}` : this.selectionKey, JSON.stringify(selection));
+    if (userId) this.selectionsByUser.set(userId, selection);
+    else this.selection = selection;
   }
 
   savePendingSignupEmail(email: string): void {
-    sessionStorage.setItem(this.pendingSignupEmailKey, email.trim().toLowerCase());
+    this.pendingSignupEmail = email.trim().toLowerCase();
   }
 
   getPendingSignupEmail(): string | null {
-    return sessionStorage.getItem(this.pendingSignupEmailKey);
+    return this.pendingSignupEmail;
   }
 
   clearPendingSignupEmail(): void {
-    sessionStorage.removeItem(this.pendingSignupEmailKey);
+    this.pendingSignupEmail = null;
   }
 
   getSelection(userId?: string): AuthSelection | null {
     const accountId = userId ?? this.getSession()?.user?.id;
-    const value = accountId ? sessionStorage.getItem(`${this.selectionKey}-${accountId}`) : sessionStorage.getItem(this.selectionKey);
-    if (!value) return null;
-    try {
-      const parsed = JSON.parse(value) as Partial<AuthSelection>;
-      if (
-        (parsed.role === 'usuario' || parsed.role === 'dermatologo') &&
-        (parsed.gender === 'hombre' || parsed.gender === 'mujer')
-      ) {
-        return parsed as AuthSelection;
-      }
-    } catch {
-      sessionStorage.removeItem(this.selectionKey);
-    }
-    return null;
+    return (accountId ? this.selectionsByUser.get(accountId) : undefined) ?? this.selection;
   }
 
   async register(data: {
@@ -88,18 +142,25 @@ export class AuthService {
       return true;
     }
 
-    const { data: result, error } = await this.supabase.auth.signUp({
-      email: data.email,
-      password: data.password,
-      options: { data: {
-        full_name: data.name,
-        age: data.age,
-        role: data.role,
-        gender: data.gender,
-      } },
-    });
+    const { data: result, error } = await this.withTimeout(
+      this.supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: { data: {
+          full_name: data.name,
+          age: data.age,
+          role: data.role,
+          gender: data.gender,
+        } },
+      }),
+      30_000,
+      'Supabase tardó demasiado en responder al crear la cuenta. Revisa tu correo y, si llegó el código, continúa desde Iniciar sesión con el mismo correo.',
+    );
     if (error) this.throwAuthError(error);
-    if (!result.session) return false;
+    if (!result.session) {
+      this.startEmailCodeCooldown();
+      return false;
+    }
     this.clearPendingSignupEmail();
     const session = this.toAuthResponse(result.session);
     this.storeSession(session);
@@ -156,8 +217,111 @@ export class AuthService {
   }
 
   async resendSignupCode(email: string): Promise<void> {
-    const { error } = await this.supabase.auth.resend({ email, type: 'signup' });
+    await this.sendEmailCodeRequest(() => this.supabase.auth.resend({ email: email.trim().toLowerCase(), type: 'signup' }));
+  }
+
+  async requestDermatologistLoginCode(email: string): Promise<void> {
+    await this.sendEmailCodeRequest(() => this.supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: false },
+    }));
+  }
+
+  async requestAdminLoginCode(email: string, password: string): Promise<void> {
+    const { data, error } = await this.supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     if (error) this.throwAuthError(error);
+    if (!data.session) throw new Error('Supabase no devolvió una sesión.');
+    // Verify membership using the just-authenticated user's access token, never the client selection.
+    const response = await fetch(`${environment.supabaseUrl.trim().replace(/\/$/, '')}/rest/v1/rpc/is_platform_admin`, {
+      method: 'POST',
+      headers: { apikey: environment.supabaseAnonKey.trim(), Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!response.ok || await response.text() !== 'true') throw new Error('Esta cuenta no está autorizada como administradora en MyTexture.');
+    await this.sendEmailCodeRequest(() => this.supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } }));
+  }
+
+  async verifyAdminLoginCode(email: string, token: string): Promise<void> {
+    const { data, error } = await this.withTimeout(this.supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' }), 20_000, 'Supabase tardó demasiado en verificar el código.');
+    if (error) this.throwAuthError(error);
+    if (!data.session) throw new Error('El código no inició una sesión. Solicita otro.');
+    const response = await fetch(`${environment.supabaseUrl.trim().replace(/\/$/, '')}/rest/v1/rpc/is_platform_admin`, {
+      method: 'POST', headers: { apikey: environment.supabaseAnonKey.trim(), Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (!response.ok || await response.text() !== 'true') throw new Error('Esta cuenta ya no está autorizada como administradora.');
+    const session = this.toAuthResponse(data.session);
+    this.storeSession(session);
+    await this.syncSelectionFromSession(session);
+    this.clearPendingSignupEmail();
+  }
+
+  private async sendEmailCodeRequest(
+    send: () => Promise<{ error: { message: string; code?: string } | null }>,
+  ): Promise<void> {
+    if (this.emailCodeRequestInFlight) return this.emailCodeRequestInFlight;
+    const remaining = this.getEmailCodeCooldownSeconds();
+    if (remaining > 0) throw new Error(`Espera ${remaining} segundos antes de pedir otro código.`);
+
+    const request = (async () => {
+      const { error } = await send();
+      if (error) this.throwAuthError(error);
+      this.startEmailCodeCooldown();
+    })();
+    this.emailCodeRequestInFlight = request;
+    try {
+      await request;
+    } finally {
+      if (this.emailCodeRequestInFlight === request) this.emailCodeRequestInFlight = null;
+    }
+  }
+
+  getEmailCodeCooldownSeconds(): number {
+    return Math.max(0, Math.ceil((this.emailCodeAllowedAt - Date.now()) / 1000));
+  }
+
+  private startEmailCodeCooldown(): void {
+    this.emailCodeAllowedAt = Date.now() + 60_000;
+  }
+
+  async verifyDermatologistLoginCode(email: string, token: string): Promise<void> {
+    const { data, error } = await this.withTimeout(
+      this.supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' }),
+      20_000,
+      'Supabase tardó demasiado en verificar el código. Revisa tu conexión e inténtalo otra vez.',
+    );
+    if (error) this.throwAuthError(error);
+    if (!data.session) throw new Error('El código no inició una sesión. Solicita otro e inténtalo de nuevo.');
+    await this.requireDermatologistProfile(data.session);
+    const session = this.toAuthResponse(data.session);
+    this.storeSession(session);
+    await this.syncSelectionFromSession(session);
+    this.clearPendingSignupEmail();
+  }
+
+  private async requireDermatologistProfile(session: Session): Promise<void> {
+    const baseUrl = environment.supabaseUrl.trim().replace(/\/$/, '');
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10_000);
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/rest/v1/profiles?select=role&id=eq.${encodeURIComponent(session.user.id)}`, {
+        headers: {
+          apikey: environment.supabaseAnonKey.trim(),
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('El código se validó, pero Supabase tardó demasiado en revisar el perfil. Inténtalo de nuevo.');
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    if (!response.ok) throw new Error('No se pudo validar el perfil. Inténtalo de nuevo.');
+    const [profile] = await response.json() as Array<{ role?: unknown }>;
+    if (profile?.role !== 'dermatologo') {
+      throw new Error('Esta cuenta no tiene perfil de dermatólogo. Vuelve y selecciona el tipo de cuenta correcto.');
+    }
   }
 
   async login(email: string, password: string): Promise<void> {
@@ -197,6 +361,20 @@ export class AuthService {
     throw new Error(error.message);
   }
 
+  private async withTimeout<T>(request: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        request,
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    }
+  }
+
   private async syncSelectionFromSession(session: AuthResponse): Promise<void> {
     const user = session.user;
     const metadata = user?.user_metadata ?? {};
@@ -209,9 +387,12 @@ export class AuthService {
 
     const baseUrl = environment.supabaseUrl.trim().replace(/\/$/, '');
     const anonKey = environment.supabaseAnonKey.trim();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5_000);
     try {
       const response = await fetch(`${baseUrl}/rest/v1/profiles?select=role,gender&id=eq.${encodeURIComponent(user.id)}`, {
         headers: { apikey: anonKey, Authorization: `Bearer ${session.access_token}` },
+        signal: controller.signal,
       });
       if (!response.ok) return;
       const [profile] = await response.json() as Array<{ role?: unknown; gender?: unknown }>;
@@ -220,23 +401,13 @@ export class AuthService {
       }
     } catch {
       // Keep the signup metadata selection if profile lookup is temporarily unavailable.
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
   getSession(): AuthResponse | null {
-    try {
-      const activeUserId = sessionStorage.getItem(this.activeUserKey);
-      if (activeUserId) return JSON.parse(localStorage.getItem(`mytexture-session-${activeUserId}`) ?? 'null') as AuthResponse | null;
-      const legacy = JSON.parse(localStorage.getItem('mytexture-session') ?? 'null') as AuthResponse | null;
-      if (legacy?.user?.id) {
-        localStorage.setItem(`mytexture-session-${legacy.user.id}`, JSON.stringify(legacy));
-        localStorage.removeItem('mytexture-session');
-        sessionStorage.setItem(this.activeUserKey, legacy.user.id);
-      }
-      return legacy;
-    } catch {
-      return null;
-    }
+    return this.session;
   }
 
   async getValidAccessToken(forceRefresh = false): Promise<string> {
@@ -270,13 +441,10 @@ export class AuthService {
 
   private storeSession(session: AuthResponse): void {
     const expiresAt = session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600);
-    const stored = { ...session, expires_at: expiresAt };
-    if (session.user?.id) {
-      localStorage.setItem(`mytexture-session-${session.user.id}`, JSON.stringify(stored));
-      sessionStorage.setItem(this.activeUserKey, session.user.id);
-    } else {
-      localStorage.setItem('mytexture-session', JSON.stringify(stored));
-    }
+    this.session = { ...session, expires_at: expiresAt };
+    this.lastActivityAt = Date.now();
+    this.sessionStorageBackend.setItem(this.sessionStorageKey, JSON.stringify(this.session));
+    this.sessionStorageBackend.setItem(this.lastActivityStorageKey, String(this.lastActivityAt));
   }
 
   async requestPasswordReset(email: string): Promise<void> {
@@ -298,17 +466,16 @@ export class AuthService {
   }
 
   logout(): void {
-    const userId = this.getSession()?.user?.id;
-    if (userId) {
-      localStorage.removeItem(`mytexture-session-${userId}`);
-      localStorage.removeItem(`mytexture-profile-photo-${userId}`);
-      sessionStorage.removeItem(`${this.selectionKey}-${userId}`);
-    }
-    sessionStorage.removeItem(this.activeUserKey);
+    void this.supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    if (this.idleTimeout !== null) clearTimeout(this.idleTimeout);
+    this.idleTimeout = null;
+    this.session = null;
+    this.selection = null;
+    this.selectionsByUser.clear();
     this.clearPendingSignupEmail();
-    localStorage.removeItem('mytexture-session');
-    localStorage.removeItem('mytexture-profile-photo');
-    sessionStorage.removeItem(this.selectionKey);
+    this.emailCodeAllowedAt = 0;
+    this.lastActivityAt = 0;
+    this.clearStoredSession();
   }
 
   private async request(path: string, body: object, accessToken?: string, method = 'POST'): Promise<AuthResponse> {

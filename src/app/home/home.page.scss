@@ -85,3 +85,6 @@
 .hero-cta:hover{border-color:#f4a1a8;background:#f28f9d33}
 .profile-trigger{border-color:#79bbd3}
 @media(max-width:740px){.topbar .brand{width:160px;height:49px;padding:2px 6px}.brand-signature{grid-template-columns:1fr;gap:8px;margin:16px 18px 0;padding:16px 20px;text-align:center}.brand-signature>img{width:190px;height:190px;margin:auto}.brand-signature>div>p{margin:9px auto;font-size:18px}.brand-signature>div>a{justify-content:center}.home-footer .brand{width:145px;height:45px}}
+
+@media(max-width:760px){.topbar{padding-right:20px;padding-left:20px}.topbar .account-area{margin-left:auto}.sign-in-cta{min-height:44px;padding:0 18px;font-size:13px}}@media(max-width:380px){.topbar{padding-right:12px;padding-left:12px}.topbar .brand{width:132px}.sign-in-cta{min-height:42px;padding:0 13px;font-size:12px}}
+

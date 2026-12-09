@@ -15,6 +15,10 @@
             <img class="doctor-avatar" src="/assets/doctor-card.jpg" alt="" />
             <span class="choice-copy"><strong>Dermatólogo</strong><small>Presenta tu perfil, publica tus horarios y gestiona las citas de tus pacientes.</small></span>
           </button>
+          <button type="button" class="choice role-choice admin-role" (click)="chooseAdmin()">
+            <img class="doctor-avatar" src="/assets/admin-role.png" alt="" />
+            <span class="choice-copy"><strong>Administrador</strong><small>Acceso exclusivo para cuentas que el jefe haya autorizado en Supabase.</small></span>
+          </button>
         </div>
       } @else {
         <button type="button" class="back-link" (click)="back()"><span aria-hidden="true">←</span> Volver</button>

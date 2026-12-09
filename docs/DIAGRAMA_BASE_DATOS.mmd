@@ -1,0 +1,158 @@
+erDiagram
+  AUTH_USERS ||--o| PROFILES : "id"
+  AUTH_USERS ||--o| DOCTOR_PROFILES : "id"
+  AUTH_USERS ||--o{ ROUTINES : "user_id"
+  ROUTINES ||--o{ ROUTINE_EVENTS : "routine_id opcional"
+  AUTH_USERS ||--o{ ROUTINE_EVENTS : "user_id"
+  AUTH_USERS ||--o{ PRODUCTS : "user_id"
+  AUTH_USERS ||--o{ PROGRESS_ENTRIES : "user_id"
+  AUTH_USERS ||--o{ SKIN_SCANS : "user_id"
+  AUTH_USERS ||--o{ AI_REQUESTS : "user_id"
+  AUTH_USERS ||--o{ CONSULTATIONS : "user_id"
+  DOCTOR_PROFILES ||--o{ DOCTOR_AVAILABILITY : "user_id"
+  AUTH_USERS ||--o{ APPOINTMENTS : "patient user_id"
+  DOCTOR_PROFILES ||--o{ APPOINTMENTS : "dermatologist_id"
+  APPOINTMENTS ||--o| DOCTOR_REVIEWS : "appointment_id"
+  DOCTOR_PROFILES ||--o{ DOCTOR_REVIEWS : "dermatologist_id"
+  AUTH_USERS ||--o{ DOCTOR_REVIEWS : "patient_id"
+  CONSULTATIONS ||--o{ CONSULTATION_MESSAGES : "consultation_id"
+  AUTH_USERS ||--o{ CONSULTATION_MESSAGES : "sender_id"
+  CONSULTATIONS ||--o{ CONSULTATION_REPORTS : "consultation_id"
+  DOCTOR_PROFILES ||--o{ CONSULTATION_REPORTS : "dermatologist_id"
+  AUTH_USERS ||--o{ CONSULTATION_REPORTS : "reporter_id"
+  APPOINTMENTS ||--o| APPOINTMENT_CONSULTATION_NOTES : "appointment_id"
+  APPOINTMENTS ||--o{ APPOINTMENT_NOTIFICATIONS : "appointment_id"
+  AUTH_USERS ||--o{ APPOINTMENT_NOTIFICATIONS : "user_id"
+  APPOINTMENTS ||--o| DERMATOLOGIST_PAYOUTS : "appointment_id"
+  APPOINTMENTS ||--o{ APPOINTMENT_REFUND_ATTEMPTS : "appointment_id"
+  AUTH_USERS ||--o{ APPOINTMENT_REFUND_ATTEMPTS : "requested_by"
+  DOCTOR_PROFILES ||--o{ DOCTOR_PRODUCTS : "dermatologist_id"
+  AUTH_USERS ||--o| ADMIN_MEMBERS : "user_id"
+  AUTH_USERS ||--o{ ADMIN_SANCTIONS : "subject user_id"
+  AUTH_USERS ||--o{ ADMIN_NOTIFICATIONS : "user_id"
+  AUTH_USERS ||--o{ ADMIN_AUDIT_LOG : "admin_id"
+
+
+  AUTH_USERS {
+    uuid id PK
+  }
+  PROFILES {
+    uuid id PK,FK
+    text role
+    text full_name
+    text email
+  }
+  DOCTOR_PROFILES {
+    uuid id PK,FK
+    text specialty
+    boolean is_available
+  }
+  DOCTOR_AVAILABILITY {
+    uuid id PK
+    uuid user_id FK
+  }
+  ROUTINES {
+    uuid id PK
+    uuid user_id FK
+  }
+  ROUTINE_EVENTS {
+    uuid id PK
+    uuid user_id FK
+    uuid routine_id FK
+  }
+  PRODUCTS {
+    uuid id PK
+    uuid user_id FK
+  }
+  PROGRESS_ENTRIES {
+    uuid id PK
+    uuid user_id FK
+  }
+  SKIN_SCANS {
+    uuid id PK
+    uuid user_id FK
+    text scan_kind
+  }
+  AI_REQUESTS {
+    uuid id PK
+    uuid user_id FK
+    text status
+  }
+  CONSULTATIONS {
+    uuid id PK
+    uuid user_id FK
+    uuid dermatologist_id FK
+  }
+  CONSULTATION_MESSAGES {
+    uuid id PK
+    uuid consultation_id FK
+    uuid sender_id FK
+  }
+  CONSULTATION_REPORTS {
+    uuid id PK
+    uuid consultation_id FK
+    uuid dermatologist_id FK
+  }
+  APPOINTMENTS {
+    uuid id PK
+    uuid user_id FK
+    uuid dermatologist_id FK
+    text payment_status
+  }
+  DOCTOR_REVIEWS {
+    uuid id PK
+    uuid appointment_id FK
+    uuid dermatologist_id FK
+    uuid patient_id FK
+  }
+  APPOINTMENT_CONSULTATION_NOTES {
+    uuid id PK
+    uuid appointment_id FK
+    uuid dermatologist_id FK
+    uuid user_id FK
+  }
+  APPOINTMENT_NOTIFICATIONS {
+    uuid id PK
+    uuid appointment_id FK
+    uuid user_id FK
+  }
+  DERMATOLOGIST_PAYOUTS {
+    uuid id PK
+    uuid appointment_id FK
+    uuid dermatologist_id FK
+  }
+  APPOINTMENT_REFUND_ATTEMPTS {
+    uuid id PK
+    uuid appointment_id FK
+    uuid requested_by FK
+  }
+  DOCTOR_PRODUCTS {
+    uuid id PK
+    uuid dermatologist_id FK
+  }
+  PRODUCT_CATALOG {
+    uuid id PK
+  }
+  ADMIN_MEMBERS {
+    uuid user_id PK,FK
+  }
+  ADMIN_SANCTIONS {
+    uuid id PK
+    uuid user_id FK
+    uuid admin_id FK
+  }
+  ADMIN_NOTIFICATIONS {
+    uuid id PK
+    uuid user_id FK
+  }
+  ADMIN_AUDIT_LOG {
+    uuid id PK
+    uuid admin_id FK
+  }
+  ADMIN_RETENTION_POLICIES {
+    uuid id PK
+    uuid updated_by FK
+  }
+  REGULAR_USER_SIGNUP_LIMITS {
+    text email PK
+  }

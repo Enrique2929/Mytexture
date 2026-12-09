@@ -130,7 +130,7 @@ begin
     raise exception 'Authentication required';
   end if;
   delete from storage.objects
-  where bucket_id = 'mytexture-private'
+  where bucket_id in ('mytexture-private', 'mytexture-product-images')
     and (storage.foldername(name))[1] = (select auth.uid())::text;
   delete from auth.users where id = auth.uid();
 end;

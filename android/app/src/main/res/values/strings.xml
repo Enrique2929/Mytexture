@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyTexture</string>
+    <string name="title_activity_main">MyTexture</string>
+    <string name="package_name">com.mytexture.app</string>
+    <string name="custom_url_scheme">com.mytexture.app</string>
+</resources>

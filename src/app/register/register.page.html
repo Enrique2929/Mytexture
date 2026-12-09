@@ -9,7 +9,7 @@
       <h1>Bienvenido a MyTexture</h1>
       <p class="intro">Tu asistente personal para el cuidado de la piel.</p>
       <nav class="auth-tabs" aria-label="Acceso a la cuenta">
-        <a class="tab" routerLink="/login">Iniciar sesión</a>
+        <a class="tab" routerLink="/login" [queryParams]="selection ? { role: selection.role, gender: selection.gender } : null">Iniciar sesión</a>
         <a class="tab active" routerLink="/register" aria-current="page">Crear cuenta</a>
       </nav>
       @if (!awaitingEmailCode) { <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -39,9 +39,9 @@
         @if (errorMessage) { <div class="notice error-notice" role="alert">{{ errorMessage }}</div> }
         @if (successMessage) { <div class="notice success-notice" role="status">{{ successMessage }}</div> }
         <ion-button class="primary-button" type="submit" expand="block" shape="round" [disabled]="busy">{{ busy ? 'Verificando…' : 'Confirmar correo' }}</ion-button>
-        <button class="resend-code-button" type="button" [disabled]="resendingCode || busy" (click)="resendEmailCode()">{{ resendingCode ? 'Enviando…' : 'Reenviar código' }}</button>
+        <button class="resend-code-button" type="button" [disabled]="resendingCode || busy || resendCooldownSeconds > 0" (click)="resendEmailCode()">{{ resendingCode ? 'Enviando…' : resendCooldownSeconds > 0 ? 'Espera ' + resendCooldownSeconds + ' s para reenviar' : 'Reenviar código' }}</button>
       </form> }
-      <p class="switch-copy">¿Ya tienes una cuenta? <a routerLink="/login">Iniciar sesión</a></p>
+      <p class="switch-copy">¿Ya tienes una cuenta? <a routerLink="/login" [queryParams]="selection ? { role: selection.role, gender: selection.gender } : null">Iniciar sesión</a></p>
     </section>
     <p class="photo-credit">Tu cuidado diario, con intención.</p>
   </main>

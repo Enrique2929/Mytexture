@@ -1,10 +1,10 @@
 # Manual de usuario de MyTexture
 
-**Edición:** 0.9  
+**Edición:** 2.0  
 **Idioma:** español  
 **Audiencia:** usuarios, dermatólogos y administradores
 
-La versión ilustrada de este manual está disponible en [PDF](../output/pdf/MyTexture_Manual_Usuario_90.pdf). La estimación incluida allí es 90% de implementación funcional en el repositorio, calculada como 9 de 10 bloques; no equivale a validación de producción.
+La versión ilustrada completa de este manual está disponible en [PDF](../output/pdf/MyTexture_Manual_Usuario_Completo.pdf). El alcance obligatorio acordado se registra como 100% en el repositorio; R15, R44 y R62 quedan opcionales y R59 se registra como completo según el acuerdo del propietario. Esto no certifica por sí solo un despliegue de producción ni la configuración de servicios externos.
 
 MyTexture ayuda a organizar el cuidado personal y facilita la comunicación entre usuarios y profesionales. Esta guía explica las pantallas principales y cómo completar las tareas comunes.
 
@@ -34,7 +34,9 @@ El proyecto limita el registro a edades de 13 años en adelante. Si eres menor, 
 
 ### Iniciar sesión y salir
 
-- Usa **Iniciar sesión** e introduce el correo y la contraseña de la cuenta.
+- **Usuario:** inicia sesión con correo y contraseña.
+- **Dermatólogo:** escribe el correo y usa el código de un solo uso enviado por email cada vez que inicia sesión. Revisa Spam si no aparece; puedes pedir otro código después del intervalo indicado en pantalla.
+- **Administrador:** elige el rol Admin, ingresa con correo y contraseña de una cuenta ya autorizada en Supabase y espera el código de un solo uso. Al validarlo, la app abre el panel privado. La selección del rol no da permisos: Supabase comprueba la autorización antes de enviar y después de validar el código.
 - Para recuperar el acceso, abre **¿Olvidaste tu contraseña?** y sigue el enlace que envía Supabase.
 - Usa la opción de perfil o cierre de sesión de la aplicación cuando termines en un dispositivo compartido.
 
@@ -46,7 +48,7 @@ Después de iniciar sesión, utiliza el menú lateral. En una pantalla pequeña,
 - **Dermatólogos:** Panel profesional, Citas, Pagos, Solicitudes, Catálogo, Denuncias y Perfil.
 - **Administración:** entra por `/admin` con la cuenta autorizada para la plataforma.
 
-La campanita muestra avisos disponibles. Al abrirla puedes navegar al chat, una cita, una solicitud o una actualización administrativa relacionada.
+La campanita muestra avisos disponibles. Al abrirla puedes navegar al chat, una cita, una solicitud o una actualización administrativa relacionada. Si la app pasa a segundo plano, la sesión se conserva en el dispositivo; usa **Cerrar sesión** para terminarla voluntariamente.
 
 ## 3. Guía para usuarios
 
@@ -157,7 +159,7 @@ Los nombres y fotos de pacientes se muestran cuando la cuenta tiene una cita o c
 
 ## 5. Guía para administración
 
-El área `/admin` es privada. Un administrador debe iniciar sesión con una cuenta habilitada en `private.admin_members`; no basta con escribir la ruta.
+El área privada sigue este flujo: contraseña correcta → comprobación de autorización → código de un solo uso por correo → validación del código y de la autorización → panel de administración. No compartas el código; es de un solo uso.
 
 ### Secciones principales
 
@@ -199,4 +201,195 @@ Al resolver una denuncia, revisa cuidadosamente el caso y escribe un mensaje út
 | No carga un análisis de imagen | Verifica el permiso de cámara, la conexión, el consentimiento y que los servicios Edge estén desplegados y configurados. |
 | No carga una imagen privada | Revisa el almacenamiento y las migraciones de fotos en Supabase; los enlaces pueden tener duración limitada. |
 
-Para la instalación técnica y el orden de SQL, consulta [`SUPABASE_SETUP.md`](../SUPABASE_SETUP.md). Para pagos de prueba, consulta [`supabase/STRIPE_TEST_SETUP.md`](../supabase/STRIPE_TEST_SETUP.md).
+Para la instalación técnica y el orden de SQL, consulta [SUPABASE_SETUP.md](../SUPABASE_SETUP.md). Para pagos de prueba, consulta [supabase/STRIPE_TEST_SETUP.md](../supabase/STRIPE_TEST_SETUP.md). En el teléfono, editar el proyecto no actualiza el APK ya instalado: al concluir los cambios, sincroniza y genera el paquete desde Android Studio.
+
+## 8. Guía ilustrada de cada pantalla
+
+Las imágenes siguientes son **referencias ilustrativas** de las secciones de la app. Los datos de ejemplo no representan cuentas, citas o servicios conectados en producción. La app puede mostrar etiquetas o controles distintos según el rol y la configuración del proyecto.
+
+### Usuario
+
+#### Inicio
+
+![Referencia de Inicio para usuario](../output/pdf/capturas/usuario_01_inicio.png)
+
+Usa Inicio para ver accesos y actividad. Si aparece un aviso, ábrelo para ir a la cita, chat o solicitud relacionada. Los datos de la pantalla dependen de tu cuenta.
+
+#### Análisis IA
+
+![Referencia de Análisis IA](../output/pdf/capturas/usuario_02_análisis_ia.png)
+
+Escribe una consulta general, envíala y lee la respuesta. Inicia otra conversación para separar temas. No incluyas datos identificables; la IA no diagnostica ni prescribe.
+
+#### Análisis visual
+
+![Referencia de Análisis visual](../output/pdf/capturas/usuario_03_análisis_visual.png)
+
+Elige piel o cabello, lee el consentimiento, permite la cámara y busca buena iluminación. Envía solo la imagen necesaria; si quieres historial, activa la opción antes del análisis. Puedes revisar o borrar fotos guardadas.
+
+#### Mis rutinas
+
+![Referencia de Mis rutinas](../output/pdf/capturas/usuario_04_mis_rutinas.png)
+
+Pulsa crear, escribe un título, selecciona categoría y añade pasos. Define frecuencia y, si la pantalla lo ofrece, horario, día de la semana y momento del día. Guarda; vuelve para editar o eliminar. Si aparece un error, revisa conexión y migraciones de rutinas.
+
+#### Dermatólogos
+
+![Referencia del directorio de dermatólogos](../output/pdf/capturas/usuario_05_dermatologos.png)
+
+Busca un perfil publicado, revisa especialidad, ubicación, tarifa y horario. Abre su ficha para iniciar una solicitud de cita o de chat; son solicitudes distintas.
+
+#### Mis citas
+
+![Referencia de Mis citas](../output/pdf/capturas/usuario_06_mis_citas.png)
+
+Revisa profesional, fecha, hora, motivo, importe y estados de cita/pago. Usa cancelar o reprogramar solo si aparece disponible y confirma los avisos antes de guardar.
+
+#### Solicitudes
+
+![Referencia de Solicitudes](../output/pdf/capturas/usuario_07_solicitudes.png)
+
+Consulta las solicitudes de conversación que todavía esperan respuesta. Cuando el dermatólogo acepte, la conversación aparecerá en Chat. Una solicitud pendiente no es un chat activo.
+
+#### Chat
+
+![Referencia de Chat](../output/pdf/capturas/usuario_08_chat.png)
+
+Abre una conversación aceptada, escribe mensajes claros y revisa las respuestas. Puedes consultar las recomendaciones compartidas y usar la acción de denuncia si hay un problema.
+
+#### Mis productos
+
+![Referencia de Mis productos](../output/pdf/capturas/usuario_09_mis_productos.png)
+
+Añade nombre, marca y categoría; completa notas, instrucciones, advertencias o una foto cuando el formulario las ofrezca. Guarda para consultar, editar o quitar el producto de tu colección.
+
+#### Mi progreso
+
+![Referencia de Mi progreso](../output/pdf/capturas/usuario_10_mi_progreso.png)
+
+Registra los hábitos diarios que ofrece la pantalla, como agua o protector solar, y anota cambios de piel/cabello. Usa fechas comparables al revisar tu historial; no es un diagnóstico médico.
+
+#### Perfil
+
+![Referencia de Perfil](../output/pdf/capturas/usuario_11_perfil.png)
+
+Consulta o actualiza los datos editables de tu perfil y revisa la foto asociada. Protege correo y contraseña. Para cerrar sesión en un dispositivo compartido, utiliza la opción de salida.
+
+### Dermatólogo
+
+#### Panel profesional
+
+![Referencia del panel profesional](../output/pdf/capturas/dermatologo_01_panel_profesional.png)
+
+Revisa resumen, avisos y accesos rápidos. Atiende primero las citas o solicitudes pendientes y abre el detalle antes de cambiar su estado.
+
+#### Citas
+
+![Referencia de Citas](../output/pdf/capturas/dermatologo_02_citas.png)
+
+Abre cada cita para verificar fecha, horario, motivo y estado del pago. Acepta solo cuando se cumpla el flujo de pago requerido; si rechazas, escribe el motivo cuando la app lo solicite.
+
+#### Pagos
+
+![Referencia de Pagos](../output/pdf/capturas/dermatologo_03_pagos.png)
+
+Consulta los estados asociados a citas y el método configurado. Para pagos manuales, marca confirmado solo cuando lo hayas recibido. Stripe funciona en Sandbox y no representa un cobro real.
+
+#### Solicitudes
+
+![Referencia de solicitudes profesionales](../output/pdf/capturas/dermatologo_04_solicitudes.png)
+
+Lee el perfil y el mensaje de la persona. Acepta para habilitar el chat o rechaza si no puedes atender. La aceptación de un chat no confirma una cita.
+
+#### Chat
+
+![Referencia del Chat profesional](../output/pdf/capturas/dermatologo_05_chat.png)
+
+Responde desde una conversación aceptada, revisa mensajes anteriores y comparte recomendaciones pertinentes. No comuniques información sensible fuera de la cuenta asignada.
+
+#### Catálogo profesional
+
+![Referencia del Catálogo profesional](../output/pdf/capturas/dermatologo_06_catálogo.png)
+
+Añade productos recomendados con nombre, categoría, instrucciones y advertencias. La imagen que compartes se vuelve visible de acuerdo con las reglas del catálogo.
+
+#### Denuncias
+
+![Referencia de Denuncias profesionales](../output/pdf/capturas/dermatologo_07_denuncias.png)
+
+Revisa reportes vinculados a tus conversaciones, lee detalles y evidencia permitida. Si está disponible, agrega una explicación respetuosa y consulta las notificaciones para ver actualizaciones.
+
+#### Perfil profesional
+
+![Referencia del perfil profesional](../output/pdf/capturas/dermatologo_08_perfil_profesional.png)
+
+Mantén actualizados nombre, especialidad, biografía y ubicación. Define tarifa, moneda, medio e instrucciones de pago, y publica horarios reales para evitar solicitudes inválidas.
+
+### Administración
+
+El panel solo está disponible para una cuenta autorizada previamente en `private.admin_members`; elegir el rol Admin no concede permiso. El acceso usa contraseña y OTP enviado al correo.
+
+#### Resumen
+
+![Referencia de Resumen administrativo](../output/pdf/capturas/administracion_01_resumen.png)
+
+Usa el resumen para revisar actividad y colas. Abre cada registro para verificar su origen antes de ejecutar acciones administrativas.
+
+#### Denuncias
+
+![Referencia de Denuncias administrativas](../output/pdf/capturas/administracion_02_denuncias.png)
+
+Lee motivo, detalles y evidencia permitida; identifica a las partes, cambia el estado según el procedimiento y comunica la resolución. Las acciones quedan registradas cuando corresponde.
+
+#### Pagos
+
+![Referencia de Pagos administrativos](../output/pdf/capturas/administracion_03_pagos.png)
+
+Consulta pagos de citas y compromisos con profesionales. Contrasta el estado con la cita y los comprobantes; no uses el panel como procesador de pagos real.
+
+#### Cuentas
+
+![Referencia de Cuentas administrativas](../output/pdf/capturas/administracion_04_cuentas.png)
+
+Consulta estados de cuenta y medidas disponibles. Antes de suspender o advertir, comprueba evidencia y motivo; respeta las opciones de revisión y apelación.
+
+#### Dermatólogos
+
+![Referencia de Dermatólogos administrativos](../output/pdf/capturas/administracion_05_dermatologos.png)
+
+Revisa perfiles profesionales pendientes, datos publicados y estado de aprobación. Autoriza solo después de comprobar la información requerida por la organización.
+
+#### Productos
+
+![Referencia de Productos administrativos](../output/pdf/capturas/administracion_06_productos.png)
+
+Gestiona el catálogo compartido: crea o edita información, revisa categoría e instrucciones y desactiva productos que ya no deben mostrarse.
+
+#### Revisiones
+
+![Referencia de Revisiones administrativas](../output/pdf/capturas/administracion_07_revisiones.png)
+
+Atiende solicitudes de revisión de medidas. Lee el motivo, conserva un registro de la decisión y explica el resultado a la persona.
+
+#### Supervisión IA
+
+![Referencia de Supervisión IA](../output/pdf/capturas/administracion_08_supervision_ia.png)
+
+Consulta únicamente los datos habilitados para administración y usa la vista para supervisión. No copies información sensible a sistemas externos ni uses salidas de IA como decisión clínica.
+
+#### Auditoría
+
+![Referencia de Auditoría](../output/pdf/capturas/administracion_09_auditoria.png)
+
+Revisa actor, acción, entidad y fecha para seguir operaciones administrativas. La tabla de auditoría ayuda a rastrear acciones, no reemplaza un respaldo externo.
+
+#### Datos y copias
+
+![Referencia de Datos y copias](../output/pdf/capturas/administracion_10_datos_y_copias.png)
+
+Consulta categorías de conservación y enlaces de respaldo. Las copias automáticas/PITR de Supabase dependen del plan y se gestionan en el panel de Supabase. El ZIP del repositorio contiene SQL, no datos vivos ni archivos de Storage.
+
+## 9. Estado de alcance y límites
+
+El documento de alcance actualizado marca 100% del alcance obligatorio acordado. R15 (voz), R44 (reembolsos) y R62 (borrado integral) quedan opcionales; R59 se considera completo según el acuerdo del propietario. El panel, Auth, IA, SMTP, pagos y buckets requieren la configuración del proyecto Supabase correspondiente. Consulta [Informe R01–R62 actualizado](../output/pdf/MyTexture_Manual_R01-R62_Capturas_100.pdf).
+

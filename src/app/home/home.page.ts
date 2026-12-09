@@ -29,12 +29,12 @@ export class HomePage implements AfterViewInit, OnDestroy {
   readonly email = this.session?.user?.email ?? '';
   readonly displayName = String(this.metadata['full_name'] ?? this.email.split('@')[0] ?? 'Mi perfil');
   readonly slides = [
-    { image: '/assets/home-hair.jpg', position: 'center 42%', eyebrow: 'CABELLO', title: 'Tu textura, tu historia.', text: 'Conoce tu cabello y acompáñalo con cuidados que respetan su forma natural.' },
-    { image: '/assets/home-skin.jpg', position: 'center 42%', eyebrow: 'PIEL', title: 'Cuida lo que te hace única.', text: 'Pequeños hábitos y orientación para una piel saludable, todos los días.' },
-    { image: '/assets/home-cleanse.jpg', position: 'center 45%', eyebrow: 'RUTINAS', title: 'Un momento para ti.', text: 'Descubre rutinas sencillas que se adaptan a las necesidades de tu piel.' },
-    { image: '/assets/home-curls.jpg', position: 'center 42%', eyebrow: 'TEXTURAS', title: 'Celebra cada rizo.', text: 'Aprende a cuidar, hidratar y disfrutar tu cabello con confianza.' },
-    { image: '/assets/home-diversity.jpg', position: 'center 45%', eyebrow: 'BELLEZA REAL', title: 'Cada piel tiene su belleza.', text: 'MyTexture celebra la diversidad y te ayuda a encontrar lo que funciona para ti.' },
-    { image: '/assets/home-portrait.jpg', position: 'center 34%', eyebrow: 'MYTEXTURE', title: 'Tu piel. Tu cabello. Tu historia.', text: 'Un espacio para conocerte y cuidar tu belleza con una mirada propia.' },
+    { image: '/assets/home-hair.webp', position: 'center 42%', eyebrow: 'CABELLO', title: 'Tu textura, tu historia.', text: 'Conoce tu cabello y acompáñalo con cuidados que respetan su forma natural.' },
+    { image: '/assets/home-skin.webp', position: 'center 42%', eyebrow: 'PIEL', title: 'Cuida lo que te hace única.', text: 'Pequeños hábitos y orientación para una piel saludable, todos los días.' },
+    { image: '/assets/home-cleanse.webp', position: 'center 45%', eyebrow: 'RUTINAS', title: 'Un momento para ti.', text: 'Descubre rutinas sencillas que se adaptan a las necesidades de tu piel.' },
+    { image: '/assets/home-curls.webp', position: 'center 42%', eyebrow: 'TEXTURAS', title: 'Celebra cada rizo.', text: 'Aprende a cuidar, hidratar y disfrutar tu cabello con confianza.' },
+    { image: '/assets/home-diversity.webp', position: 'center 45%', eyebrow: 'BELLEZA REAL', title: 'Cada piel tiene su belleza.', text: 'MyTexture celebra la diversidad y te ayuda a encontrar lo que funciona para ti.' },
+    { image: '/assets/home-portrait.webp', position: 'center 34%', eyebrow: 'MYTEXTURE', title: 'Tu piel. Tu cabello. Tu historia.', text: 'Un espacio para conocerte y cuidar tu belleza con una mirada propia.' },
   ];
   activeSlide = 0; leavingSlide: number | null = null; copyVisible = true; menuOpen = false; deleteDialog = false; deleteConfirmed = false; deleteError = '';
   selectedSkin: number | null = null;
@@ -47,7 +47,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
   promotion: { image: string; position: string; left: number; top: number; width: number; height: number; expanded: boolean; fading: boolean } | null = null;
   liftingSlideIndex: number | null = null;
   profilePhotoBusy = false;
-  avatar = localStorage.getItem(`mytexture-profile-photo-${this.session?.user?.id ?? 'guest'}`) || this.defaultAvatar;
+  avatar = this.defaultAvatar;
   private readonly carouselTimer = window.setInterval(() => this.nextSlide(), 4000);
   private transitionTimer = 0;
   get defaultAvatar(): string { return this.selection.role === 'dermatologo' ? '/assets/avatar-dermatologo.jpg' : this.selection.gender === 'hombre' ? '/assets/avatar-hombre.jpg' : '/assets/avatar-mujer.jpg'; }
@@ -138,7 +138,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     if (!this.hasActiveSession) return;
     try {
       const photo = await this.dashboardData.loadProfilePhoto();
-      if (photo) { this.avatar = photo; localStorage.setItem(`mytexture-profile-photo-${this.session?.user?.id ?? 'guest'}`, photo); }
+      if (photo) this.avatar = photo;
     } catch (error) {
       this.deleteError = error instanceof Error ? error.message : 'No se pudo cargar tu foto guardada.';
     }
@@ -147,7 +147,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
     if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) { this.deleteError = 'Elige una imagen de hasta 2 MB.'; return; }
     this.profilePhotoBusy = true; this.deleteError = '';
-    try { this.avatar = await this.dashboardData.saveProfilePhoto(file); localStorage.setItem(`mytexture-profile-photo-${this.session?.user?.id ?? 'guest'}`, this.avatar); }
+    try { this.avatar = await this.dashboardData.saveProfilePhoto(file); }
     catch (error) { this.deleteError = error instanceof Error ? error.message : 'No se pudo guardar tu foto.'; }
     finally { this.profilePhotoBusy = false; }
   }

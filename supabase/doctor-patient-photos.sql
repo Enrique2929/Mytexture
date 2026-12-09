@@ -1,8 +1,10 @@
 -- Run after appointments/chat migrations, including doctor-payments-booking-lock.sql.
--- Exposes only patient names and profile photos to their assigned dermatologist.
+-- Exposes basic patient contact/profile details and photos only to their assigned dermatologist.
+
+drop function if exists public.get_my_doctor_patient_profiles(uuid[]);
 
 create or replace function public.get_my_doctor_patient_profiles(p_patient_ids uuid[])
-returns table (patient_id uuid, full_name text, avatar_path text)
+returns table (patient_id uuid, full_name text, avatar_path text, email text, age integer, gender text)
 language plpgsql
 stable
 security definer
@@ -17,8 +19,9 @@ begin
   end if;
 
   return query
-    select p.id, p.full_name, p.avatar_path
+    select p.id, p.full_name, p.avatar_path, u.email::text, p.age, p.gender
     from public.profiles p
+    left join auth.users u on u.id = p.id
     where p.id = any(coalesce(p_patient_ids, array[]::uuid[]))
       and (
         exists (

@@ -1,6 +1,9 @@
-﻿import { ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, HostListener, LOCALE_ID, OnInit, ViewChild, inject } from '@angular/core';
-import { DatePipe, registerLocaleData } from '@angular/common';
+import { Printer } from '@capgo/capacitor-printer';
+import { ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, HostListener, LOCALE_ID, OnInit, ViewChild, inject } from '@angular/core';
+import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import { OnDestroy } from '@angular/core';
+import { App } from '@capacitor/app';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import localeEs from '@angular/common/locales/es';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -16,7 +19,7 @@ type DashboardView = 'inicio' | 'ia' | 'analisis-visual' | 'rutinas' | 'expertos
 type ExpertSection = 'directory' | 'patient-appointments' | 'patient-requests' | 'patient-chat' | 'home' | 'appointments' | 'payments' | 'requests' | 'chat' | 'products' | 'reports' | 'settings';
 interface RoutineRow extends DashboardRow { title: string; category: string; steps: string; frequency: string; daypart?: string; reminder_time: string | null; reminder_weekday?: number | null; image_path: string | null; imageUrl?: string }
 interface EventRow extends DashboardRow { routine_id: string | null; title: string; due_at: string; completed: boolean }
-interface ProductRow extends DashboardRow { name: string; brand: string; category: string; notes: string; usage_instructions: string; warnings: string; photo_path: string | null; ai_recommended: boolean; photoUrl?: string }
+interface ProductRow extends DashboardRow { name: string; brand: string; category: string; notes: string; usage_instructions: string; warnings: string; photo_path: string | null; catalog_image_url?: string | null; ai_recommended: boolean; photoUrl?: string }
 interface ProductCatalogRow extends DashboardRow { slug: string; name: string; brand: string; category: string; characteristics: string[]; description: string; usage_instructions: string; warnings: string; image_url: string | null; active: boolean }
 interface ProgressRow extends DashboardRow { skin_notes: string; hair_notes: string; skin_score: number | null; hair_score: number | null; photo_path: string | null; entry_date: string; water_glasses: number; sunscreen_applied: boolean; photoUrl?: string }
 interface SkinScanRow extends DashboardRow { scan_kind: 'piel' | 'cabello'; photo_path: string; face_detected: boolean; analysis_status: string; result: Record<string, unknown> | null; photoUrl?: string }
@@ -25,7 +28,7 @@ interface ConsultationRow extends DashboardRow { specialist: string; topic: stri
 interface AiRow extends DashboardRow { conversation_id: string; prompt: string; response: string | null; status: string; read_at: string | null }
 interface AiConversation { id: string; title: string; updatedAt: string; turns: AiRow[] }
 interface ChatMessageRow extends DashboardRow { consultation_id: string; sender_id: string; body: string; created_at: string; read_at?: string | null }
-interface DoctorRow { id: string; display_name: string; specialty: string; bio: string; consultation_fee: number | null; avatar_path: string | null; is_available: boolean; avatarUrl?: string }
+interface DoctorRow { id: string; display_name: string; specialty: string; bio: string; consultation_fee: number | null; payment_currency?: string; payment_method?: string | null; location_label?: string | null; location_address?: string | null; avatar_path: string | null; is_available: boolean; avatarUrl?: string }
 interface AvailabilityRow extends DashboardRow { weekday: number; start_time: string; end_time: string; slot_minutes: number; active: boolean }
 interface AppointmentRow extends DashboardRow { dermatologist_id: string; appointment_date: string; appointment_time: string; reason: string; status: string; payment_status: string; consultation_fee: number | null; requested_duration_minutes?: number }
 interface ProfileRow extends DashboardRow { full_name: string; age: number | null }
@@ -36,7 +39,7 @@ interface AdminNotification extends DashboardRow { title: string; body: string; 
   selector: 'app-dashboard',
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss', './skin-scan.scss'],
-  imports: [DatePipe, FormsModule, ExpertsPanelComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, ExpertsPanelComponent],
   providers: [{ provide: LOCALE_ID, useValue: 'es' }],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
@@ -77,7 +80,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   loading = true;
   error = '';
   notice = '';
-  avatar = localStorage.getItem(`mytexture-profile-photo-${this.session?.user?.id ?? 'guest'}`) || this.defaultAvatar;
+  avatar = this.defaultAvatar;
   routines: RoutineRow[] = [];
   events: EventRow[] = [];
   products: ProductRow[] = [];
@@ -94,6 +97,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   appointmentNotifications: AppointmentNotification[] = [];
   adminNotifications: AdminNotification[] = [];
   private stopRealtime: (() => void) | null = null;
+  private appStateListener: PluginListenerHandle | null = null;
   private realtimeFallbackPoll = 0;
   private realtimeRefreshTimer = 0;
   private dashboardLoadInProgress = false;
@@ -101,6 +105,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   private realtimeRefreshQueued = false;
   private presenceHeartbeat = 0;
   private routineReminderPoll = 0;
+  private sentRoutineReminderKeys = new Set<string>();
   routineReminderPermission: NotificationPermission | 'unsupported' = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
   doctors: DoctorRow[] = [];
   availability: AvailabilityRow[] = [];
@@ -124,10 +129,12 @@ export class DashboardPage implements OnInit, OnDestroy {
   aiImageName = '';
   photoFile: File | null = null;
   productPhoto: File | null = null;
+  savingProductPhoto = false;
   progressPhoto: File | null = null;
   editingRoutine: string | null = null;
   routineModalOpen = false;
   routinePendingDelete: RoutineRow | null = null;
+  progressPendingDelete: ProgressRow | null = null;
   editingProduct: string | null = null;
   productModalOpen = false;
   productSearch = '';
@@ -175,6 +182,11 @@ export class DashboardPage implements OnInit, OnDestroy {
     return this.selection.gender === 'hombre' ? '/assets/avatar-hombre.jpg' : '/assets/avatar-mujer.jpg';
   }
   get isDoctor(): boolean { return this.selection.role === 'dermatologo'; }
+  get ownDoctorProfile(): DoctorRow | undefined { return this.doctors.find((doctor) => doctor.id === this.userId); }
+  get ownDoctorHours(): AvailabilityRow[] { return this.availability.filter((slot) => slot.user_id === this.userId && slot.active).sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time)); }
+  doctorWeekdayName(day: number): string { return ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][day] ?? 'Día'; }
+  doctorScheduleTime(time: string): string { return new Date(`2000-01-01T${time.slice(0, 5)}:00`).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' }); }
+  doctorPaymentMethodName(method?: string | null): string { return ({ tarjeta: 'Tarjeta', transferencia: 'Transferencia', efectivo: 'Efectivo', pago_movil: 'Pago móvil', otro: 'Acuerdo directo' } as Record<string, string>)[method ?? ''] ?? 'Sin configurar'; }
   get isExpertPanelOpen(): boolean { return this.isDoctor ? this.activeView.startsWith('doctor-') : ['expertos', 'citas', 'solicitudes', 'chat'].includes(this.activeView); }
   get expertSection(): ExpertSection {
     if (!this.isDoctor) {
@@ -189,7 +201,19 @@ export class DashboardPage implements OnInit, OnDestroy {
     return titles[this.activeView];
   }
   get chatUnreadCount(): number { return this.chatMessages.filter((message) => message.sender_id !== this.session?.user?.id && !message.read_at).length; }
-  get unreadCount(): number { return this.aiRequests.filter((item) => item.status === 'completed' && !item.read_at).length + this.appointmentNotifications.filter((item) => !item.read_at).length + this.adminNotifications.filter((item) => !item.read_at).length + (this.aiBusy ? 1 : 0) + this.chatUnreadCount; }
+  get unreadCount(): number { return this.aiRequests.filter((item) => item.status === 'completed' && !item.read_at).length + this.appointmentNotifications.filter((item) => !item.read_at).length + this.adminNotifications.filter((item) => !item.read_at).length + this.pendingDoctorAppointments.length + (this.aiBusy ? 1 : 0) + this.chatUnreadCount; }
+  get pendingDoctorAppointments(): AppointmentRow[] { return this.isDoctor ? this.appointments.filter((item) => item.status === 'pendiente') : []; }
+  get requestsAlertCount(): number {
+    const activeStatuses = this.isDoctor ? ['solicitada'] : ['solicitada', 'aceptada', 'agendada', 'respondida'];
+    return this.consultations.filter((item) => activeStatuses.includes(item.status)).length;
+  }
+  get appointmentsAlertCount(): number {
+    const needsAttention = new Set(this.appointments.filter((item) => item.status === 'pendiente').map((item) => item.id));
+    for (const notice of this.appointmentNotifications) if (!notice.read_at) needsAttention.add(notice.appointment_id);
+    return needsAttention.size;
+  }
+  get paymentsAlertCount(): number { return this.appointments.filter((item) => item.status === 'pendiente' && item.payment_status === 'pagado').length; }
+  badgeLabel(count: number): string { return count > 99 ? '99+' : String(count); }
   get aiConversations(): AiConversation[] {
     const groups = new Map<string, AiRow[]>();
     for (const item of [...this.aiRequests].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))) {
@@ -280,8 +304,8 @@ export class DashboardPage implements OnInit, OnDestroy {
     }
     return count;
   }
-  get weeklyCare(): Array<{ label: string; date: string; dayNumber: number; tracked: boolean; water: number; sunscreen: boolean; chartValue: number }> {
-    const days: Array<{ label: string; date: string; dayNumber: number; tracked: boolean; water: number; sunscreen: boolean; chartValue: number }> = [];
+  get weeklyCare(): Array<{ label: string; date: string; dayNumber: number; tracked: boolean; water: number; sunscreen: boolean; chartValue: number; completion: number }> {
+    const days: Array<{ label: string; date: string; dayNumber: number; tracked: boolean; water: number; sunscreen: boolean; chartValue: number; completion: number }> = [];
     const today = new Date(`${this.today}T12:00:00`);
     today.setDate(today.getDate() - 6);
     for (let i = 0; i < 7; i++) {
@@ -289,11 +313,17 @@ export class DashboardPage implements OnInit, OnDestroy {
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       const entry = this.progress.find((row) => row.entry_date === key);
       const water = entry?.water_glasses ?? 0;
-      days.push({ label: date.toLocaleDateString('es', { weekday: 'short' }).replace('.', ''), date: key, dayNumber: date.getDate(), tracked: !!entry, water, sunscreen: entry?.sunscreen_applied ?? false, chartValue: entry ? Math.max(10, Math.round(Math.min(water, 8) / 8 * 78)) : 10 });
+      const sunscreen = entry?.sunscreen_applied ?? false;
+      const completion = entry ? Math.round((Math.min(water, 8) / 8 + Number(sunscreen)) * 50) : 0;
+      days.push({ label: date.toLocaleDateString('es', { weekday: 'short' }).replace('.', ''), date: key, dayNumber: date.getDate(), tracked: !!entry, water, sunscreen, completion, chartValue: entry ? Math.max(10, Math.round(Math.min(water, 8) / 8 * 78)) : 10 });
     }
     return days;
   }
-  get weeklyCarePercent(): number { return Math.round(this.weeklyCare.filter((day) => day.tracked && day.water >= 8 && day.sunscreen).length / 7 * 100); }
+  get weeklyCarePercent(): number {
+    const days = this.weeklyCare;
+    const completedHabitUnits = days.reduce((total, day) => total + Math.min(day.water, 8) / 8 + Number(day.sunscreen), 0);
+    return Math.round(completedHabitUnits / 14 * 100);
+  }
   get answeredAi(): AiRow[] { return this.aiRequests.filter((item) => item.response).slice(0, 8); }
   get filteredProducts(): ProductRow[] {
     const term = this.productSearch.trim().toLocaleLowerCase('es');
@@ -358,29 +388,37 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     if (!this.session?.access_token) {
-      await this.router.navigateByUrl('/login');
+      await this.router.navigateByUrl('/home');
       return;
     }
     this.stopRealtime = this.data.subscribeToChanges(
       this.userId,
-      () => this.scheduleRealtimeRefresh(),
+      (table) => this.scheduleRealtimeRefresh(table),
       (connected) => this.setRealtimeFallback(connected),
     );
+    if (Capacitor.isNativePlatform()) {
+      this.appStateListener = await App.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive) return;
+        this.scheduleRealtimeRefresh();
+        void this.updatePresence();
+      });
+    }
     await Promise.all([this.loadAll(), this.syncProfilePhoto()]);
-    this.routineReminderPoll = window.setInterval(() => this.checkRoutineReminders(), 30_000);
+    this.routineReminderPoll = window.setInterval(() => this.checkRoutineReminders(), 60_000);
     this.checkRoutineReminders();
     void this.updatePresence();
-    this.presenceHeartbeat = window.setInterval(() => void this.updatePresence(), 30_000);
+    this.presenceHeartbeat = window.setInterval(() => { if (document.visibilityState === 'visible') void this.updatePresence(); }, 60_000);
   }
 
   ngOnDestroy(): void {
     this.stopRealtime?.();
+    void this.appStateListener?.remove();
     if (this.realtimeFallbackPoll) window.clearInterval(this.realtimeFallbackPoll);
     if (this.realtimeRefreshTimer) window.clearTimeout(this.realtimeRefreshTimer);
     if (this.presenceHeartbeat) window.clearInterval(this.presenceHeartbeat);
     if (this.routineReminderPoll) window.clearInterval(this.routineReminderPoll);
     this.stopFaceCamera();
-    this.faceDetector?.close();
+    this.releaseFaceDetector();
     if (this.capturedScanUrl) URL.revokeObjectURL(this.capturedScanUrl);
   }
 
@@ -391,15 +429,29 @@ export class DashboardPage implements OnInit, OnDestroy {
     catch { /* Presence works after the chat profile migration is installed. */ }
   }
 
-  private scheduleRealtimeRefresh(): void {
+  private scheduleRealtimeRefresh(table?: string): void {
     if (this.realtimeRefreshTimer) window.clearTimeout(this.realtimeRefreshTimer);
     this.realtimeRefreshTimer = window.setTimeout(() => {
       this.realtimeRefreshTimer = 0;
+      if (table === 'consultation_messages') {
+        void this.data.listRecent<ChatMessageRow>('consultation_messages', 'created_at.desc', 100).then((messages) => {
+          this.chatMessages = messages;
+          this.cdr.markForCheck();
+        }).catch(() => undefined);
+        return;
+      }
       if (this.dashboardLoadInProgress) {
         this.realtimeRefreshQueued = true;
         return;
       }
-      void this.loadAll();
+      const viewBeforeRefresh = this.activeView;
+      void this.loadAll().finally(() => {
+        // A data refresh must never move a dermatologist into the patient area.
+        if (this.isDoctor && viewBeforeRefresh.startsWith('doctor-') && !this.activeView.startsWith('doctor-')) {
+          this.activeView = viewBeforeRefresh;
+          this.cdr.markForCheck();
+        }
+      });
     }, 300);
   }
   private setRealtimeFallback(connected: boolean): void {
@@ -407,7 +459,9 @@ export class DashboardPage implements OnInit, OnDestroy {
       if (this.realtimeFallbackPoll) window.clearInterval(this.realtimeFallbackPoll);
       this.realtimeFallbackPoll = 0;
     } else if (!this.realtimeFallbackPoll) {
-      this.realtimeFallbackPoll = window.setInterval(() => this.scheduleRealtimeRefresh(), 30_000);
+      this.realtimeFallbackPoll = window.setInterval(() => {
+        if (document.visibilityState === 'visible') this.scheduleRealtimeRefresh();
+      }, 90_000);
     }
   }
   @HostListener('window:focus')
@@ -416,7 +470,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   private async syncProfilePhoto(): Promise<void> {
     try {
       const photo = await this.data.loadProfilePhoto();
-      if (photo) { this.avatar = photo; localStorage.setItem(`mytexture-profile-photo-${this.userId}`, photo); }
+      if (photo) this.avatar = photo;
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'No se pudo cargar tu foto de perfil.';
     }
@@ -431,19 +485,22 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (!this.dashboardHasLoaded) this.loading = true;
     this.error = '';
     try {
-      const [routines, events, products, progress, consultations, aiRequests, doctors, availability, appointments, chatMessages, profiles, appointmentNotifications, adminNotifications, productCatalog, skinScans] = await Promise.all([
-        this.data.list<RoutineRow>('routines'), this.data.list<EventRow>('routine_events', 'due_at.asc'),
-        this.data.list<ProductRow>('products'), this.data.list<ProgressRow>('progress_entries', 'entry_date.desc'),
-        this.data.list<ConsultationRow>('consultations'), this.data.list<AiRow>('ai_requests'),
-        this.data.list<DoctorRow>('doctor_profiles').catch(() => []),
-        this.data.list<AvailabilityRow>('doctor_availability', 'weekday.asc').catch(() => []),
-        this.data.list<AppointmentRow>('appointments', 'appointment_date.asc').catch(() => []),
-        this.data.list<ChatMessageRow>('consultation_messages', 'created_at.desc').catch(() => []),
-        this.data.list<ProfileRow>('profiles').catch(() => []),
-        this.isDoctor ? Promise.resolve([] as AppointmentNotification[]) : this.data.list<AppointmentNotification>('appointment_notifications', 'created_at.desc').catch(() => []),
-        this.data.list<AdminNotification>('admin_notifications', 'created_at.desc').catch(() => []),
-        this.data.list<ProductCatalogRow>('product_catalog', 'name.asc').catch(() => []),
-        this.data.list<SkinScanRow>('skin_scans', 'created_at.desc').catch((error) => {
+      const [routines, events, products, progress, consultations, aiRequests, doctors, availability, appointments, chatMessages, ownProfiles, appointmentNotifications, adminNotifications, productCatalog, skinScans] = await Promise.all([
+        this.isDoctor ? Promise.resolve([] as RoutineRow[]) : this.data.listBy<RoutineRow>('routines', 'user_id', this.userId, 'created_at.desc'),
+        this.isDoctor ? Promise.resolve([] as EventRow[]) : this.data.listBy<EventRow>('routine_events', 'user_id', this.userId, 'due_at.asc'),
+        this.isDoctor ? Promise.resolve([] as ProductRow[]) : this.data.listBy<ProductRow>('products', 'user_id', this.userId, 'created_at.desc'),
+        this.isDoctor ? Promise.resolve([] as ProgressRow[]) : this.data.listBy<ProgressRow>('progress_entries', 'user_id', this.userId, 'entry_date.desc'),
+        this.isDoctor ? this.data.listBy<ConsultationRow>('consultations', 'dermatologist_id', this.userId, 'created_at.desc') : this.data.listBy<ConsultationRow>('consultations', 'user_id', this.userId, 'created_at.desc'),
+        this.data.listBy<AiRow>('ai_requests', 'user_id', this.userId, 'created_at.desc'),
+        (this.isDoctor ? this.data.listBy<DoctorRow>('doctor_profiles', 'id', this.userId) : this.data.list<DoctorRow>('doctor_profiles')).catch(() => []),
+        (this.isDoctor ? this.data.listBy<AvailabilityRow>('doctor_availability', 'user_id', this.userId, 'weekday.asc') : this.data.list<AvailabilityRow>('doctor_availability', 'weekday.asc')).catch(() => []),
+        this.isDoctor ? this.data.listBy<AppointmentRow>('appointments', 'dermatologist_id', this.userId, 'appointment_date.asc').catch(() => []) : this.data.listBy<AppointmentRow>('appointments', 'user_id', this.userId, 'appointment_date.asc').catch(() => []),
+        this.data.listRecent<ChatMessageRow>('consultation_messages', 'created_at.desc', 100).catch(() => []),
+        this.data.listBy<ProfileRow>('profiles', 'id', this.userId).catch(() => []),
+        this.data.listBy<AppointmentNotification>('appointment_notifications', 'user_id', this.userId, 'created_at.desc').catch(() => []),
+        this.data.listBy<AdminNotification>('admin_notifications', 'user_id', this.userId, 'created_at.desc').catch(() => []),
+        this.isDoctor ? Promise.resolve([] as ProductCatalogRow[]) : this.data.list<ProductCatalogRow>('product_catalog', 'name.asc').catch(() => []),
+        this.isDoctor ? Promise.resolve([] as SkinScanRow[]) : this.data.listBy<SkinScanRow>('skin_scans', 'user_id', this.userId, 'created_at.desc').catch((error) => {
           this.scanStorageError = error instanceof Error ? error.message : 'No se pudo leer el historial de fotos.';
           return [];
         }),
@@ -451,7 +508,7 @@ export class DashboardPage implements OnInit, OnDestroy {
       this.routines = await Promise.all(routines.map(async (row) => ({ ...row, imageUrl: row.image_path ? await this.trySignPhoto(row.image_path) : undefined })));
       this.events = events;
       this.checkRoutineReminders();
-      this.products = await Promise.all(products.map(async (row) => ({ ...row, usage_instructions: row.usage_instructions ?? '', warnings: row.warnings ?? '', photoUrl: row.photo_path ? await this.trySignPhoto(row.photo_path) : undefined })));
+      this.products = await Promise.all(products.map(async (row) => ({ ...row, usage_instructions: row.usage_instructions ?? '', warnings: row.warnings ?? '', photoUrl: (row.photo_path ? await this.trySignPhoto(row.photo_path) : undefined) ?? row.catalog_image_url ?? undefined })));
       this.productCatalog = productCatalog;
       this.progress = await Promise.all(progress.map(async (row) => ({ ...row, photoUrl: row.photo_path ? await this.trySignPhoto(row.photo_path) : undefined })));
       this.skinScans = await Promise.all(skinScans.map(async (row) => ({ ...row, photoUrl: row.photo_path ? await this.trySignPhoto(row.photo_path) : undefined })));
@@ -464,7 +521,7 @@ export class DashboardPage implements OnInit, OnDestroy {
       this.chatMessages = chatMessages;
       this.appointmentNotifications = appointmentNotifications;
       this.adminNotifications = adminNotifications;
-      const ownProfile = profiles.find((row) => row.id === this.userId);
+      const ownProfile = ownProfiles[0];
       if (ownProfile) {
         this.displayName = ownProfile.full_name || this.email.split('@')[0] || 'Mi perfil';
         this.profileDraft = { full_name: this.displayName, age: ownProfile.age };
@@ -491,18 +548,40 @@ export class DashboardPage implements OnInit, OnDestroy {
     try { return await this.data.signedPhoto(path); } catch { return undefined; }
   }
 
+  hideUnavailableProductImage(event: Event): void {
+    const image = event.target as HTMLImageElement;
+    image.hidden = true;
+    image.parentElement?.classList.add('image-unavailable');
+  }
+
   navigate(view: DashboardView): void {
-    if (view !== 'analisis-visual') this.stopFaceCamera();
+    if (this.isDoctor && !view.startsWith('doctor-') && view !== 'perfil') return;
+    if (!this.isDoctor && view.startsWith('doctor-')) return;
+    if (view !== 'analisis-visual') {
+      this.stopFaceCamera();
+      this.releaseFaceDetector();
+    }
     this.activeView = view;
     this.menuOpen = false;
     this.notificationOpen = false;
     this.notice = '';
+    if (view === 'citas' || view === 'doctor-citas' || view === 'doctor-pagos') void this.markAppointmentAlertsRead();
     if (view === 'perfil') this.profileOpen = true;
     requestAnimationFrame(() => {
       const content = document.querySelector('.dashboard-content') as (HTMLElement & { scrollToTop?: (duration?: number) => Promise<void> }) | null;
       if (content?.scrollToTop) void content.scrollToTop(280);
       else window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+  }
+  private async markAppointmentAlertsRead(): Promise<void> {
+    const unread = this.appointmentNotifications.filter((item) => !item.read_at);
+    if (!unread.length) return;
+    const readAt = new Date().toISOString();
+    try {
+      await this.data.rpc('mark_my_appointment_notifications_read', {});
+      this.appointmentNotifications = this.appointmentNotifications.map((item) => item.read_at ? item : { ...item, read_at: readAt });
+      this.cdr.markForCheck();
+    } catch { /* Keep the unread badge if Supabase could not mark the notifications. */ }
   }
   openAdminReviews(): void { void this.router.navigate(['/revision-sanciones']); }
   scrollToProgressForm(): void { document.getElementById('progress-record-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -581,13 +660,13 @@ export class DashboardPage implements OnInit, OnDestroy {
       const reminderIsDue = Number.isFinite(scheduledMinute) && currentMinute >= scheduledMinute && currentMinute - scheduledMinute <= 60;
       if (!routine.reminder_time || !reminderDayMatches || !reminderIsDue || this.routineCompletedToday(routine)) continue;
       const sentKey = `mytexture-routine-reminder-${this.userId}-${routine.id}-${dateKey}`;
-      if (localStorage.getItem(sentKey)) continue;
+      if (this.sentRoutineReminderKeys.has(sentKey)) continue;
       const reminder = new Notification(`Hora de ${routine.title}`, {
         body: `${routine.daypart || 'Tu momento de cuidado'} · Abre MyTexture para registrar tu rutina.`,
         icon: '/assets/icon/favicon.png',
         tag: sentKey,
       });
-      localStorage.setItem(sentKey, '1');
+      this.sentRoutineReminderKeys.add(sentKey);
       reminder.onclick = () => {
         window.focus();
         this.activeView = 'rutinas';
@@ -687,13 +766,27 @@ export class DashboardPage implements OnInit, OnDestroy {
   saveCatalogProduct(row: ProductCatalogRow): Promise<void> {
     return this.mutate(async () => {
       const existing = this.products.find((item) => item.name.toLocaleLowerCase('es') === row.name.toLocaleLowerCase('es') && item.brand.toLocaleLowerCase('es') === row.brand.toLocaleLowerCase('es'));
-      if (existing) { this.notice = 'Ese producto ya está en tu colección.'; this.viewingCatalogProduct = null; this.productMode = 'collection'; return; }
+      if (existing) {
+        if (!existing.photo_path && !existing.catalog_image_url && row.image_url) {
+          await this.data.update<ProductRow>('products', existing.id, {
+            category: row.category,
+            notes: existing.notes || row.description,
+            usage_instructions: existing.usage_instructions || row.usage_instructions,
+            warnings: existing.warnings || row.warnings,
+            catalog_image_url: row.image_url,
+          });
+          const updated = { ...existing, category: row.category, notes: existing.notes || row.description, usage_instructions: existing.usage_instructions || row.usage_instructions, warnings: existing.warnings || row.warnings, catalog_image_url: row.image_url, photoUrl: row.image_url };
+          this.products = this.products.map((item) => item.id === existing.id ? updated : item);
+          this.notice = 'El producto ya estaba guardado; añadimos sus datos y la imagen del catálogo.';
+        } else this.notice = 'Ese producto ya está en tu colección.';
+        this.viewingCatalogProduct = null; this.productMode = 'collection'; return;
+      }
       const created = await this.data.create<ProductRow>('products', {
         user_id: this.userId, name: row.name, brand: row.brand, category: row.category,
         notes: row.description, usage_instructions: row.usage_instructions, warnings: row.warnings,
-        photo_path: null, ai_recommended: false,
+        photo_path: null, catalog_image_url: row.image_url, ai_recommended: false,
       });
-      this.products = [...created, ...this.products];
+      this.products = [...created.map((product) => ({ ...product, photoUrl: row.image_url ?? undefined })), ...this.products];
       this.viewingCatalogProduct = null;
       this.productMode = 'collection';
       this.productSearch = '';
@@ -704,6 +797,43 @@ export class DashboardPage implements OnInit, OnDestroy {
     return this.products.some((item) => item.name.toLocaleLowerCase('es') === row.name.toLocaleLowerCase('es') && item.brand.toLocaleLowerCase('es') === row.brand.toLocaleLowerCase('es'));
   }
   editViewedProduct(): void { const row = this.viewingProduct; if (row) { this.viewingProduct = null; this.editProduct(row); } }
+  async onViewingProductPhoto(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const product = this.viewingProduct;
+    if (!file || !product || this.savingProductPhoto) return;
+    this.savingProductPhoto = true; this.error = ''; this.notice = '';
+    let uploadedPath: string | null = null;
+    try {
+      uploadedPath = await this.data.uploadPhoto(file);
+      await this.data.update<ProductRow>('products', product.id, { photo_path: uploadedPath });
+      const photoUrl = await this.data.signedPhoto(uploadedPath).catch(() => undefined);
+      const updated: ProductRow = { ...product, photo_path: uploadedPath, photoUrl };
+      this.products = this.products.map((item) => item.id === product.id ? updated : item);
+      this.viewingProduct = updated;
+      if (product.photo_path && product.photo_path !== uploadedPath) void this.data.deleteUploadedPhoto(product.photo_path).catch(() => undefined);
+      this.notice = 'La imagen quedó guardada en tu producto.';
+    } catch (error) {
+      if (uploadedPath) void this.data.deleteUploadedPhoto(uploadedPath).catch(() => undefined);
+      this.error = error instanceof Error ? error.message : 'No se pudo actualizar la imagen del producto.';
+    } finally { input.value = ''; this.savingProductPhoto = false; this.cdr.markForCheck(); }
+  }
+
+  async exportProgressPdf(): Promise<void> {
+    const escape = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, (character) => {
+      const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return entities[character] ?? character;
+    });
+    const dateLabel = (value: string): string => new Date(`${value}T12:00:00`).toLocaleDateString('es-DO', { day: '2-digit', month: 'long', year: 'numeric' });
+    const generatedAt = new Intl.DateTimeFormat('es-DO', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+    const rows = this.progress.map((entry) => `<tr><td>${escape(dateLabel(entry.entry_date))}</td><td>${escape(entry.skin_score ?? '—')}/5</td><td>${escape(entry.hair_score ?? '—')}/5</td><td>${escape(entry.water_glasses ?? 0)} de 8 vasos</td><td>${entry.sunscreen_applied ? 'Registrado' : 'No registrado'}</td><td>${escape(entry.skin_notes || '—')}</td><td>${escape(entry.hair_notes || '—')}</td></tr>`).join('');
+    const weekRows = this.weeklyCare.map((day) => `<tr><td>${escape(day.label)} ${escape(day.dayNumber)} · ${escape(dateLabel(day.date))}</td><td>${day.tracked ? 'Sí' : 'No'}</td><td>${escape(day.water)} de 8</td><td>${day.sunscreen ? 'Sí' : 'No'}</td></tr>`).join('');
+    const reportHtml = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Progreso MyTexture · ${escape(this.displayName)}</title><style>@page{size:A4;margin:16mm}*{box-sizing:border-box}body{color:#233e46;font:10pt Arial,sans-serif;margin:0}header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #1688a3;padding:0 0 14px;margin-bottom:22px}header img{width:190px;max-height:60px;object-fit:contain;object-position:left center}header div{text-align:right;color:#61777b;font-size:9pt}h1{font:26pt Georgia,serif;margin:0 0 5px}h2{font:17pt Georgia,serif;margin:24px 0 10px;color:#1d6f7f}.subtitle{color:#708184;margin:0 0 18px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.summary article{padding:11px;border:1px solid #dfe9e5;border-radius:9px;background:#f5faf8}.summary small{display:block;color:#6b8282;font-size:8pt}.summary strong{display:block;margin-top:5px;font:17pt Georgia,serif}table{width:100%;border-collapse:collapse;margin:10px 0 20px;table-layout:fixed}th,td{border:1px solid #dfe7e3;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-size:8pt;line-height:1.4}th{background:#eaf5f4;color:#315f67}footer{margin-top:28px;padding-top:10px;border-top:1px solid #dce6e1;color:#82908e;font-size:8pt}.note{padding:10px;border-radius:7px;background:#f6f3ed;color:#6e7470;font-size:8pt}@media print{header{break-inside:avoid}tr{break-inside:avoid}h2{break-after:avoid}}</style></head><body><header><img src="${window.location.origin}/assets/mytexture-logo-full.webp" alt="MyTexture"><div>Informe de progreso personal<br>Generado el ${escape(generatedAt)}</div></header><h1>Mi progreso</h1><p class="subtitle">Informe personal de seguimiento de piel, cabello y hábitos diarios para ${escape(this.displayName)}.</p><section class="summary"><article><small>Registros guardados</small><strong>${this.progress.length}</strong></article><article><small>Racha actual</small><strong>${this.progressStreak} días</strong></article><article><small>Agua del registro más reciente</small><strong>${escape(this.latestProgress?.water_glasses ?? 0)}/8 vasos</strong></article><article><small>Semana completada</small><strong>${this.weeklyCarePercent}%</strong></article></section><h2>Evolución reciente</h2><p>Piel: <b>${escape(this.latestProgress?.skin_score ?? '—')}/5</b>${this.previousProgress ? ` · Cambio desde el registro anterior: ${escape((this.latestProgress?.skin_score ?? 0) - (this.previousProgress.skin_score ?? 0))}` : ''}<br>Cabello: <b>${escape(this.latestProgress?.hair_score ?? '—')}/5</b>${this.previousProgress ? ` · Cambio desde el registro anterior: ${escape((this.latestProgress?.hair_score ?? 0) - (this.previousProgress.hair_score ?? 0))}` : ''}</p><h2>Hábitos de esta semana</h2><table><thead><tr><th>Día</th><th>Registro</th><th>Agua</th><th>Protección solar</th></tr></thead><tbody>${weekRows || '<tr><td colspan="4">Sin datos de esta semana.</td></tr>'}</tbody></table><h2>Historial completo</h2><table><thead><tr><th>Fecha</th><th>Piel</th><th>Cabello</th><th>Agua</th><th>Protección solar</th><th>Nota de piel</th><th>Nota de cabello</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Todavía no hay registros guardados.</td></tr>'}</tbody></table><p class="note">Este informe resume los datos que registraste en MyTexture. El consumo de agua y el uso de protector solar se muestran como hábitos declarados por ti; no constituyen una evaluación médica.</p><footer>MyTexture · Informe privado generado desde tu cuenta · ${escape(generatedAt)}</footer></body></html>`;
+    this.error = '';
+    try { await Printer.printHtml({ name: 'Progreso MyTexture', html: reportHtml }); }
+    catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo abrir la impresión del informe.'; }
+    finally { this.cdr.markForCheck(); }
+  }
   deleteProduct(row: ProductRow): void { this.productPendingDelete = row; }
   closeProductDeleteAlert(): void { if (!this.busy) this.productPendingDelete = null; }
   async confirmProductDelete(): Promise<void> {
@@ -739,7 +869,18 @@ export class DashboardPage implements OnInit, OnDestroy {
     requestAnimationFrame(() => document.getElementById('progress-record-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   cancelProgressEdit(): void { this.editingProgress = null; this.progressDraft = { skin_notes: '', hair_notes: '', skin_score: 3, hair_score: 3, entry_date: this.today, water_glasses: 0, sunscreen_applied: false }; this.progressPhoto = null; }
-  async deleteProgress(row: ProgressRow): Promise<void> { if (window.confirm('¿Eliminar este registro de progreso?')) await this.remove('progress_entries', row.id); }
+  deleteProgress(row: ProgressRow): void { this.progressPendingDelete = row; }
+  closeProgressDeleteAlert(): void { if (!this.busy) this.progressPendingDelete = null; }
+  async confirmProgressDelete(): Promise<void> {
+    const row = this.progressPendingDelete;
+    if (!row) return;
+    await this.mutate(async () => {
+      await this.data.remove('progress_entries', row.id);
+      this.progress = this.progress.filter((entry) => entry.id !== row.id);
+      this.progressPendingDelete = null;
+      this.notice = 'Registro de progreso eliminado.';
+    });
+  }
 
   async startFaceCamera(): Promise<void> {
     this.faceCameraError = '';
@@ -815,6 +956,12 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.faceCameraOpen = false;
     this.faceDetected = false;
     this.scanFaceBox = null;
+  }
+
+  private releaseFaceDetector(): void {
+    this.faceDetector?.close();
+    this.faceDetector = null;
+    this.faceDetectorStatus = 'Detector sin iniciar';
   }
 
   captureFacePhoto(): void {
@@ -1285,7 +1432,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (!this.photoFile) return;
     if (!this.photoFile.type.startsWith('image/') || this.photoFile.size > 2 * 1024 * 1024) { this.error = 'Elige una foto de perfil de hasta 2 MB.'; return; }
     this.profilePhotoBusy = true; this.error = '';
-    try { this.avatar = await this.data.saveProfilePhoto(this.photoFile); localStorage.setItem(`mytexture-profile-photo-${this.userId}`, this.avatar); }
+    try { this.avatar = await this.data.saveProfilePhoto(this.photoFile); }
     catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo guardar tu foto de perfil.'; }
     finally { this.profilePhotoBusy = false; this.photoFile = null; }
   }
@@ -1307,18 +1454,19 @@ export class DashboardPage implements OnInit, OnDestroy {
     finally { this.profileSaving = false; this.cdr.markForCheck(); }
   }
   cancelPersonalProfileEdit(): void { this.profileDraft = { full_name: this.displayName, age: Number(this.metadata['age']) || null }; this.profileEditing = false; this.error = ''; }
-  closeProfile(): void { this.profileOpen = false; if (this.activeView === 'perfil') this.activeView = 'inicio'; }
+  closeProfile(): void { this.profileOpen = false; if (this.activeView === 'perfil') this.activeView = this.isDoctor ? 'doctor-inicio' : 'inicio'; }
   @HostListener('document:keydown.escape') onEscapeKey(): void {
     if (this.productPendingDelete) this.closeProductDeleteAlert();
     else if (this.viewingProduct) this.viewingProduct = null;
     else if (this.productModalOpen) this.closeProductModal();
+    else if (this.progressPendingDelete) this.closeProgressDeleteAlert();
     else if (this.routinePendingDelete) this.closeRoutineDeleteAlert();
     else if (this.deleteOpen) this.deleteOpen = false;
     else if (this.profileOpen) this.closeProfile();
     else if (this.notificationOpen) this.notificationOpen = false;
     else this.menuOpen = false;
   }
-  async signOut(): Promise<void> { this.auth.logout(); await this.router.navigateByUrl('/login'); }
+  async signOut(): Promise<void> { this.auth.logout(); await this.router.navigateByUrl('/home'); }
   async confirmDelete(): Promise<void> {
     this.deleteBusy = true; this.error = '';
     try { await this.auth.deleteAccount(); await this.router.navigateByUrl('/choose'); }

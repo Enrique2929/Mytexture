@@ -12,6 +12,7 @@ export interface DashboardRow {
 @Injectable({ providedIn: 'root' })
 export class DashboardDataService {
   private realtime: ReturnType<typeof createClient> | null = null;
+  private readonly signedPhotoCache = new Map<string, { url: string; expiresAt: number }>();
 
   constructor(private readonly auth: AuthService) {}
 
@@ -29,9 +30,9 @@ export class DashboardDataService {
 
   subscribeToChanges(userId: string, onChange: (table: string) => void, onConnectionChange?: (connected: boolean) => void): () => void {
     const tables = [
-      'profiles', 'routines', 'routine_events', 'products', 'progress_entries', 'consultations', 'ai_requests',
+      'routines', 'routine_events', 'products', 'progress_entries', 'consultations', 'ai_requests',
       'doctor_profiles', 'doctor_availability', 'appointments', 'doctor_reviews', 'consultation_messages',
-      'consultation_reports', 'appointment_consultation_notes', 'appointment_notifications', 'admin_notifications', 'product_catalog', 'skin_scans',
+      'consultation_reports', 'appointment_consultation_notes', 'appointment_notifications', 'admin_notifications', 'product_catalog', 'doctor_products', 'skin_scans',
     ];
     const channels: RealtimeChannel[] = [];
     const channelStates = new Map<string, boolean>();
@@ -97,6 +98,37 @@ export class DashboardDataService {
     };
   }
 
+  subscribeToAdminChanges(onChange: (table: string) => void, onConnectionChange?: (connected: boolean) => void): () => void {
+    let closed = false;
+    let client: ReturnType<typeof createClient> | null = null;
+    let channel: RealtimeChannel | null = null;
+    let refreshAuthTimer = 0;
+    const refreshAuth = (): void => {
+      if (!closed && client) void this.auth.getValidAccessToken().then((token) => client?.realtime.setAuth(token)).catch((error: unknown) => console.warn('Could not refresh the admin Realtime session:', error));
+    };
+    void (async () => {
+      try {
+        client = this.getRealtimeClient();
+        await client.realtime.setAuth(await this.auth.getValidAccessToken());
+        if (closed) return;
+        channel = client.channel('mytexture:admins', { config: { private: true } });
+        channel.on('broadcast', { event: 'ADMIN_DATA_CHANGED' }, ({ payload }) => onChange(String(payload?.['table'] ?? 'admin_data')));
+        channel.subscribe((status, error) => {
+          onConnectionChange?.(status === 'SUBSCRIBED');
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('Admin Realtime is reconnecting:', error?.message ?? status);
+        });
+        window.addEventListener('focus', refreshAuth);
+        refreshAuthTimer = window.setInterval(refreshAuth, 45 * 60 * 1000);
+      } catch (error) { onConnectionChange?.(false); console.warn('Could not start the private admin Realtime channel:', error); }
+    })();
+    return () => {
+      closed = true;
+      window.removeEventListener('focus', refreshAuth);
+      if (refreshAuthTimer) window.clearInterval(refreshAuthTimer);
+      if (client && channel) void client.removeChannel(channel);
+    };
+  }
+
   private get baseUrl(): string {
     const value = environment.supabaseUrl.trim().replace(/\/$/, '');
     if (!value || !environment.supabaseAnonKey.trim()) {
@@ -145,6 +177,15 @@ export class DashboardDataService {
     try {
       const error = JSON.parse(raw) as { message?: string; details?: string; hint?: string };
       const message = error.message ?? error.details ?? '';
+      if (message.includes('admin_doctor_details') || message.includes('admin-inspection-realtime')) {
+        return 'Falta instalar el detalle administrativo en Supabase. Ejecuta supabase/admin-inspection-realtime.sql en SQL Editor y vuelve a cargar el panel.';
+      }
+      if (message.includes('doctor_products')) {
+        return 'Falta crear la tabla de productos propios del dermatólogo. Ejecuta supabase/doctor-products.sql en el SQL Editor de Supabase y vuelve a cargar la app.';
+      }
+      if (message.includes('catalog_image_url')) {
+        return 'Falta habilitar las imágenes recomendadas en Mis productos. Ejecuta supabase/catalog-product-images.sql en el SQL Editor de Supabase y vuelve a cargar la app.';
+      }
       if (message.includes("Could not find the 'daypart' column of 'routines'")) {
         return "Falta actualizar la tabla de rutinas en Supabase. Ejecuta la migración de daypart del archivo supabase/schema.sql y recarga la página.";
       }
@@ -179,6 +220,11 @@ export class DashboardDataService {
     return this.request<T[]>(`/rest/v1/${table}?select=*&order=${encodeURIComponent(order)}`);
   }
 
+  listRecent<T extends DashboardRow>(table: string, order = 'created_at.desc', limit = 200): Promise<T[]> {
+    const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+    return this.request<T[]>(`/rest/v1/${table}?select=*&order=${encodeURIComponent(order)}&limit=${safeLimit}`);
+  }
+
   listBy<T extends DashboardRow>(table: string, column: string, value: string, order = 'created_at.asc'): Promise<T[]> {
     return this.request<T[]>(`/rest/v1/${table}?select=*&${encodeURIComponent(column)}=eq.${encodeURIComponent(value)}&order=${encodeURIComponent(order)}`);
   }
@@ -195,8 +241,8 @@ export class DashboardDataService {
     return this.request<void>(`/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
-  rpc<T = void>(functionName: string, args: Record<string, unknown>): Promise<T> {
-    return this.request<T>(`/rest/v1/rpc/${functionName}`, { method: 'POST', body: JSON.stringify(args) });
+  rpc<T = void>(functionName: string, args: Record<string, unknown>, timeoutMs = 30_000): Promise<T> {
+    return this.request<T>(`/rest/v1/rpc/${functionName}`, { method: 'POST', body: JSON.stringify(args) }, timeoutMs);
   }
 
   createStripeTestCheckout(appointmentId: string): Promise<{ checkout_url: string }> {
@@ -227,6 +273,22 @@ export class DashboardDataService {
       body: file,
     });
     return path;
+  }
+
+  async uploadDoctorProductImage(file: File): Promise<string> {
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      throw new Error('Elige un archivo de imagen PNG, JPG/JPEG o de otro formato de imagen, de hasta 5 MB.');
+    }
+    const userId = this.auth.getSession()?.user?.id;
+    if (!userId) throw new Error('Inicia sesión para guardar la imagen del producto.');
+    const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'img';
+    const path = `${userId}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+    await this.request(`/storage/v1/object/mytexture-product-images/${path.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'x-upsert': 'false' },
+      body: file,
+    });
+    return `${this.baseUrl}/storage/v1/object/public/mytexture-product-images/${path.split('/').map(encodeURIComponent).join('/')}`;
   }
 
   async loadProfilePhoto(): Promise<string | null> {
@@ -280,11 +342,21 @@ export class DashboardDataService {
   deleteUploadedPhoto(path: string): Promise<void> { return this.deletePhoto(path); }
 
   async signedPhoto(path: string): Promise<string> {
+    const cached = this.signedPhotoCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) return cached.url;
     const result = await this.request<{ signedURL: string }>(`/storage/v1/object/sign/mytexture-private/${path}`, {
       method: 'POST',
       body: JSON.stringify({ expiresIn: 3600 }),
     });
-    return result.signedURL.startsWith('http') ? result.signedURL : `${this.baseUrl}/storage/v1${result.signedURL}`;
+    const url = result.signedURL.startsWith('http') ? result.signedURL : `${this.baseUrl}/storage/v1${result.signedURL}`;
+    this.signedPhotoCache.set(path, { url, expiresAt: Date.now() + 50 * 60 * 1000 });
+    if (this.signedPhotoCache.size > 300) {
+      const now = Date.now();
+      for (const [cachedPath, entry] of this.signedPhotoCache) {
+        if (entry.expiresAt <= now || this.signedPhotoCache.size > 250) this.signedPhotoCache.delete(cachedPath);
+      }
+    }
+    return url;
   }
 
   askAssistant(prompt: string, image?: string, conversationId?: string | null): Promise<{ id: string; response: string; conversation_id: string }> {
