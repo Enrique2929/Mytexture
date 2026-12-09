@@ -8,7 +8,7 @@
   </aside>
 
   <main class="admin-main">
-    <header class="admin-top"><div><span class="eyebrow">PANEL DE CONTROL</span><h1>{{ sections.find(s => s.id === section)?.label }}</h1></div><span class="admin-live-status" [class.live]="realtimeConnected"><i></i>{{ realtimeConnected ? 'En vivo' : 'Actualización automática' }}</span><button type="button" class="refresh" (click)="refresh()" [disabled]="loading || refreshing">↻ <span>Actualizar</span></button></header>
+    <header class="admin-top"><div><span class="eyebrow">PANEL DE CONTROL</span><h1>{{ sections.find(s => s.id === section)?.label }}</h1></div><span class="admin-live-status" [class.live]="realtimeConnected"><i></i>{{ realtimeConnected ? 'En vivo' : 'Actualización automática' }}</span><button type="button" class="refresh" (click)="refresh()" [disabled]="loading || refreshing">↻ <span>Actualizar</span></button><div class="admin-account"><button type="button" class="admin-profile-trigger" (click)="adminProfileOpen = !adminProfileOpen" [attr.aria-expanded]="adminProfileOpen" aria-label="Abrir perfil de administrador"><span>{{ adminEmail.slice(0,1).toUpperCase() }}</span><small>Perfil</small></button>@if (adminProfileOpen) { <section class="admin-profile-menu" aria-label="Perfil de administrador"><span class="eyebrow">SESIÓN ADMINISTRATIVA</span><strong>{{ adminEmail }}</strong><button type="button" (click)="returnToApp()">↪ Cerrar sesión</button></section> }</div></header>
     @if (error) { <div class="feedback error" role="alert">{{ error }}</div> }
     @if (notice) { <div class="feedback success" role="status">{{ notice }}</div> }
     @if (loading) { <div class="loading"><i></i> Cargando datos protegidos…</div> }

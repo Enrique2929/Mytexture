@@ -3,6 +3,7 @@
     @if (menuOpen) { <button type="button" class="nav-scrim" aria-label="Cerrar menú" (click)="menuOpen = false"></button> }
     <aside class="sidebar" aria-label="Navegación de MyTexture">
       <a class="dash-brand" href="/home" aria-label="MyTexture, inicio"><img src="/assets/mytexture-home-wordmark.png" alt="MyTexture" /></a>
+      <button type="button" class="sidebar-home-button" (click)="goHome()"><span aria-hidden="true">⌂</span>Volver a Home</button>
       <p class="sidebar-caption">TU ESPACIO</p>@if (isDoctor) { <div class="doctor-side-guide"><span>RUTA SUGERIDA</span><strong>Perfil → horario → solicitudes → chat</strong><small>La guía completa está en Inicio.</small></div> }
       <nav class="side-links">
         @if (isDoctor) {

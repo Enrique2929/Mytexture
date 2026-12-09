@@ -1467,6 +1467,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     else this.menuOpen = false;
   }
   async signOut(): Promise<void> { this.auth.logout(); await this.router.navigateByUrl('/home'); }
+  goHome(): void { void this.router.navigateByUrl('/home'); }
   async confirmDelete(): Promise<void> {
     this.deleteBusy = true; this.error = '';
     try { await this.auth.deleteAccount(); await this.router.navigateByUrl('/choose'); }

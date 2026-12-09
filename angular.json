@@ -32,7 +32,6 @@
                 "input": "src/assets",
                 "output": "assets",
                 "ignore": [
-                  "mytexture-logo-full.png",
                   "home-skin.jpg",
                   "home-cleanse.jpg",
                   "home-hair.jpg",

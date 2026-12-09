@@ -1,3 +1,9 @@
 <ion-app>
   <router-outlet></router-outlet>
+  @if (showSplash) {
+    <div class="app-splash" role="status" aria-label="Abriendo MyTexture">
+      <img src="/assets/mytexture-logo-full.png" alt="MyTexture" />
+      <span class="splash-loader"><i></i><i></i><i></i></span>
+    </div>
+  }
 </ion-app>

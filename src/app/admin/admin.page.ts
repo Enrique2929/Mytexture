@@ -4,6 +4,7 @@ import { DatePipe, JsonPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DashboardDataService } from '../dashboard/dashboard-data.service';
+import { AuthService } from '../auth/auth.service';
 
 type AdminSection = 'resumen' | 'denuncias' | 'pagos' | 'cuentas' | 'dermatologos' | 'productos' | 'revisiones' | 'ia' | 'auditoria' | 'conservacion';
 interface AdminData {
@@ -60,6 +61,9 @@ export class AdminPage implements OnInit, OnDestroy {
   private readonly dataService = inject(DashboardDataService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
+  adminProfileOpen = false;
+  readonly adminEmail = this.auth.getSession()?.user?.email ?? 'Administrador';
   readonly sections: { id: AdminSection; label: string; icon: string }[] = [
     { id: 'resumen', label: 'Resumen', icon: '◫' }, { id: 'denuncias', label: 'Denuncias', icon: '⚑' },
     { id: 'pagos', label: 'Pagos', icon: '＄' }, { id: 'cuentas', label: 'Cuentas', icon: '♙' },
@@ -308,7 +312,7 @@ export class AdminPage implements OnInit, OnDestroy {
     await this.perform('sanction', null, { user_id: user.id, kind, reason, ends_at: endsAt }, 'Medida registrada y notificación enviada.');
   }
 
-  returnToApp(): void { void this.router.navigate(['/dashboard']); }
+  returnToApp(): void { this.auth.logout(); this.adminProfileOpen = false; void this.router.navigateByUrl('/home'); }
 
   async markPayoutPaid(payout: any): Promise<void> {
     const reference = window.prompt('Referencia opcional del pago:');
